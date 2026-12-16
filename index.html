@@ -1,0 +1,2470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LANTERNTALE - ランタンテール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #000000;
+    color: #ffffff;
+    font-family: 'DotGothic16', monospace;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 800px;
+    aspect-ratio: 4 / 3;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 40px rgba(255, 180, 60, 0.08);
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #000;
+  }
+  #top-bar {
+    position: fixed;
+    top: 8px;
+    right: 10px;
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .util-btn {
+    background: rgba(15, 15, 15, 0.85);
+    color: #ccc;
+    border: 2px solid #555;
+    padding: 5px 10px;
+    font-family: 'DotGothic16', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .util-btn:hover {
+    border-color: #ffff00;
+    color: #ffff00;
+  }
+  .util-btn.active {
+    border-color: #ff7f27;
+    color: #ff7f27;
+  }
+  #controls-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #777;
+    text-align: center;
+    padding: 0 10px;
+  }
+  /* Mobile / Touch Controls */
+  #touch-controls {
+    display: none;
+    width: 100%;
+    max-width: 640px;
+    padding: 10px 16px;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 25;
+  }
+  #touch-controls.visible {
+    display: flex;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: 52px 52px 52px;
+    grid-template-rows: 52px 52px 52px;
+    gap: 4px;
+  }
+  .t-btn {
+    background: rgba(30, 30, 30, 0.9);
+    border: 2px solid #ff7f27;
+    color: #ff7f27;
+    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    font-size: 16px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  .t-btn:active, .t-btn.pressed {
+    background: rgba(255, 255, 0, 0.25);
+    border-color: #ffff00;
+    color: #ffff00;
+  }
+  .action-pads {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .t-action {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    font-size: 18px;
+  }
+  @media (max-width: 700px) {
+    #controls-hint { display: none; }
+    #game-wrapper { max-height: 58vh; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top Utility Bar -->
+<div id="top-bar">
+  <button id="btn-mute" class="util-btn" title="BGM/SFX ミュート切替">♪ 音: ON</button>
+  <button id="btn-touch" class="util-btn" title="タッチパッド表示切替">🎮 パッド</button>
+  <button id="btn-title" class="util-btn" title="タイトルへ戻る">タイトル</button>
+</div>
+
+<!-- Main 4:3 Undertale Canvas -->
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="640" height="480"></canvas>
+</div>
+
+<!-- Desktop Controls Hint -->
+<div id="controls-hint">
+  移動: 矢印キー / WASD　｜　決定: Z / Enter　｜　キャンセル: X / Shift　｜　リトライ: R
+</div>
+
+<!-- Optional Touch Controls for Mobile -->
+<div id="touch-controls">
+  <div class="dpad">
+    <div></div>
+    <button class="t-btn" data-key="ArrowUp">▲</button>
+    <div></div>
+    <button class="t-btn" data-key="ArrowLeft">◀</button>
+    <div></div>
+    <button class="t-btn" data-key="ArrowRight">▶</button>
+    <div></div>
+    <button class="t-btn" data-key="ArrowDown">▼</button>
+    <div></div>
+  </div>
+  <div class="action-pads">
+    <button class="t-btn t-action" data-key="KeyX">X</button>
+    <button class="t-btn t-action" data-key="KeyZ">Z</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CANVAS & INPUT SETUP
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // Offscreen canvas for Lanterntale darkness & light cutout mask
+  const darkCanvas = document.createElement('canvas');
+  darkCanvas.width = 640;
+  darkCanvas.height = 480;
+  const darkCtx = darkCanvas.getContext('2d');
+
+  const W = 640;
+  const H = 480;
+
+  // Input state
+  const keys = {};
+  const justPressed = {};
+  const keyMap = {
+    ArrowUp: 'up', KeyW: 'up',
+    ArrowDown: 'down', KeyS: 'down',
+    ArrowLeft: 'left', KeyA: 'left',
+    ArrowRight: 'right', KeyD: 'right',
+    KeyZ: 'confirm', Enter: 'confirm', Space: 'confirm',
+    KeyX: 'cancel', ShiftLeft: 'cancel', ShiftRight: 'cancel', Escape: 'cancel',
+    KeyR: 'retry'
+  };
+
+  function setInput(code, isDown) {
+    const action = keyMap[code];
+    if (!action) return;
+    if (isDown && !keys[action]) {
+      justPressed[action] = true;
+    }
+    keys[action] = isDown;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (keyMap[e.code]) {
+      e.preventDefault();
+      AudioEngine.init();
+      setInput(e.code, true);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (keyMap[e.code]) {
+      e.preventDefault();
+      setInput(e.code, false);
+    }
+  });
+
+  // Touch Controls setup
+  const touchDiv = document.getElementById('touch-controls');
+  const btnTouch = document.getElementById('btn-touch');
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+    touchDiv.classList.add('visible');
+    btnTouch.classList.add('active');
+  }
+  btnTouch.addEventListener('click', () => {
+    touchDiv.classList.toggle('visible');
+    btnTouch.classList.toggle('active');
+  });
+
+  document.querySelectorAll('.t-btn').forEach(btn => {
+    const code = btn.dataset.key;
+    const press = (e) => {
+      e.preventDefault();
+      AudioEngine.init();
+      btn.classList.add('pressed');
+      setInput(code, true);
+    };
+    const release = (e) => {
+      e.preventDefault();
+      btn.classList.remove('pressed');
+      setInput(code, false);
+    };
+    btn.addEventListener('touchstart', press, { passive: false });
+    btn.addEventListener('touchend', release, { passive: false });
+    btn.addEventListener('touchcancel', release, { passive: false });
+    btn.addEventListener('mousedown', press);
+    btn.addEventListener('mouseup', release);
+    btn.addEventListener('mouseleave', release);
+  });
+
+  // =========================================================================
+  // 2. WEB AUDIO API CHIPTUNE BGM & SFX ENGINE
+  // =========================================================================
+  const AudioEngine = {
+    ctx: null,
+    muted: false,
+    bgmTimer: null,
+    currentTrack: null,
+    stepIndex: 0,
+
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    },
+
+    toggleMute() {
+      this.muted = !this.muted;
+      if (this.muted) {
+        this.stopBGM(false);
+      } else if (this.currentTrack) {
+        const t = this.currentTrack;
+        this.currentTrack = null;
+        this.playBGM(t);
+      }
+      return this.muted;
+    },
+
+    playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (_) {}
+    },
+
+    playNoise(duration, vol = 0.12) {
+      if (this.muted || !this.ctx) return;
+      try {
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        src.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start();
+      } catch (_) {}
+    },
+
+    sfx: {
+      move() { AudioEngine.playTone(440, 'square', 0.04, 0.07); },
+      select() { AudioEngine.playTone(660, 'square', 0.07, 0.09, 880); },
+      cancel() { AudioEngine.playTone(300, 'square', 0.06, 0.07, 220); },
+      voiceAsgore() { AudioEngine.playTone(115 + Math.random() * 15, 'triangle', 0.06, 0.14); },
+      voiceSans() { AudioEngine.playTone(190 + Math.random() * 20, 'square', 0.045, 0.08); },
+      hit() { AudioEngine.playTone(150, 'sawtooth', 0.12, 0.16, 45); AudioEngine.playNoise(0.08, 0.12); },
+      krTick() { AudioEngine.playTone(220, 'square', 0.03, 0.06, 120); },
+      slam() { AudioEngine.playTone(90, 'sawtooth', 0.18, 0.2, 30); AudioEngine.playNoise(0.14, 0.18); },
+      blasterCharge() { AudioEngine.playTone(280, 'sawtooth', 0.25, 0.09, 920); },
+      blasterFire() { AudioEngine.playNoise(0.32, 0.2); AudioEngine.playTone(160, 'sawtooth', 0.3, 0.16, 55); },
+      slash() { AudioEngine.playNoise(0.14, 0.18); AudioEngine.playTone(800, 'sawtooth', 0.16, 0.12, 120); },
+      heal() {
+        AudioEngine.playTone(523, 'triangle', 0.1, 0.12);
+        setTimeout(() => AudioEngine.playTone(659, 'triangle', 0.1, 0.12), 70);
+        setTimeout(() => AudioEngine.playTone(784, 'triangle', 0.16, 0.12), 140);
+      },
+      lanternChime() {
+        AudioEngine.playTone(880, 'sine', 0.2, 0.1);
+        setTimeout(() => AudioEngine.playTone(1174, 'sine', 0.28, 0.09), 90);
+      },
+      shatter() {
+        AudioEngine.playNoise(0.28, 0.22);
+        AudioEngine.playTone(320, 'sawtooth', 0.3, 0.15, 60);
+      },
+      flashCut() { AudioEngine.playNoise(0.05, 0.12); }
+    },
+
+    stopBGM(clearTrack = true) {
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+      if (clearTrack) this.currentTrack = null;
+    },
+
+    playBGM(track) {
+      if (this.currentTrack === track && this.bgmTimer) return;
+      this.stopBGM(false);
+      this.currentTrack = track;
+      if (this.muted) return;
+      this.stepIndex = 0;
+
+      // Note frequencies helper
+      const N = {
+        _: 0,
+        C3: 130.8, D3: 146.8, Eb3: 155.6, E3: 164.8, F3: 174.6, G3: 196.0, Ab3: 207.7, A3: 220.0, Bb3: 233.1, B3: 246.9,
+        C4: 261.6, Cs4: 277.2, D4: 293.7, Eb4: 311.1, E4: 329.6, F4: 349.2, Fs4: 370.0, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.2, B4: 493.9,
+        C5: 523.3, Cs5: 554.4, D5: 587.3, Eb5: 622.3, E5: 659.3, F5: 698.5, G5: 784.0, A5: 880.0
+      };
+
+      if (track === 'title') {
+        const seq = [N.D4, N.A4, N.F4, N.E4, N.D4, N.A4, N.C5, N.A4, N.Bb3, N.F4, N.D4, N.C4, N.A3, N.E4, N.Cs4, N.A3];
+        this.bgmTimer = setInterval(() => {
+          if (this.muted) return;
+          const f = seq[this.stepIndex % seq.length];
+          if (f) this.playTone(f, 'triangle', 0.35, 0.06);
+          this.stepIndex++;
+        }, 380);
+      } else if (track === 'p_route') {
+        // Warm, bittersweet 3/4-feel chiptune melody
+        const lead = [
+          N.A4, N._, N.G4, N.F4, N._, N.E4, N.D4, N._, N.F4, N.A4, N._, N._,
+          N.G4, N._, N.F4, N.E4, N._, N.D4, N.E4, N._, N._, N._, N._, N._,
+          N.A4, N._, N.C5, N.Bb4, N._, N.A4, N.G4, N._, N.A4, N.F4, N._, N._,
+          N.E4, N._, N.F4, N.G4, N._, N.E4, N.D4, N._, N._, N._, N._, N._
+        ];
+        const bass = [
+          N.D3, N._, N._, N.A3, N._, N._, N.Bb3, N._, N._, N.F3, N._, N._,
+          N.G3, N._, N._, N.D3, N._, N._, N.A3, N._, N._, N.A3, N._, N._,
+          N.F3, N._, N._, N.C4, N._, N._, N.G3, N._, N._, N.D3, N._, N._,
+          N.A3, N._, N._, N.A3, N._, N._, N.D3, N._, N._, N.D3, N._, N._
+        ];
+        this.bgmTimer = setInterval(() => {
+          if (this.muted) return;
+          const i = this.stepIndex % lead.length;
+          if (lead[i]) this.playTone(lead[i], 'square', 0.18, 0.055);
+          if (bass[i]) this.playTone(bass[i], 'triangle', 0.35, 0.08);
+          this.stepIndex++;
+        }, 185);
+      } else if (track === 'g_route') {
+        // 158 BPM intense Megalovania-inspired original driving lead & bass
+        const lead = [
+          N.D4, N.D4, N.D5, N._, N.A4, N._, N._, N.Ab4, N._, N.G4, N._, N.F4, N._, N.D4, N.F4, N.G4,
+          N.C4, N.C4, N.D5, N._, N.A4, N._, N._, N.Ab4, N._, N.G4, N._, N.F4, N._, N.D4, N.F4, N.G4,
+          N.B3, N.B3, N.D5, N._, N.A4, N._, N._, N.Ab4, N._, N.G4, N._, N.F4, N._, N.D4, N.F4, N.G4,
+          N.Bb3, N.Bb3, N.D5, N._, N.A4, N._, N._, N.Ab4, N._, N.G4, N._, N.F4, N._, N.D4, N.F4, N.G4
+        ];
+        const bass = [
+          N.D3, N._, N.D3, N._, N.D3, N._, N.A3, N._, N.D3, N._, N.D3, N._, N.F3, N._, N.G3, N._,
+          N.C3, N._, N.C3, N._, N.C3, N._, N.G3, N._, N.C3, N._, N.C3, N._, N.E3, N._, N.G3, N._,
+          N.B3, N._, N.B3, N._, N.B3, N._, N.F3, N._, N.B3, N._, N.B3, N._, N.D3, N._, N.F3, N._,
+          N.Bb3, N._, N.Bb3, N._, N.Bb3, N._, N.F3, N._, N.A3, N._, N.A3, N._, N.C4, N._, N.Cs4, N._
+        ];
+        this.bgmTimer = setInterval(() => {
+          if (this.muted) return;
+          const i = this.stepIndex % lead.length;
+          if (lead[i]) this.playTone(lead[i], 'square', 0.085, 0.065);
+          if (bass[i]) this.playTone(bass[i], 'sawtooth', 0.09, 0.05);
+          if (i % 4 === 0) this.playNoise(0.03, 0.045);
+          if (i % 4 === 2) this.playTone(90, 'triangle', 0.04, 0.09, 40);
+          this.stepIndex++;
+        }, 95); // ~158 BPM 16th notes
+      }
+    }
+  };
+
+  // Top bar buttons
+  const btnMute = document.getElementById('btn-mute');
+  btnMute.addEventListener('click', () => {
+    AudioEngine.init();
+    const muted = AudioEngine.toggleMute();
+    btnMute.textContent = muted ? '♪ 音: OFF' : '♪ 音: ON';
+    btnMute.classList.toggle('active', muted);
+  });
+
+  document.getElementById('btn-title').addEventListener('click', () => {
+    AudioEngine.init();
+    goToTitle();
+  });
+
+  // =========================================================================
+  // 3. GLOBAL GAME STATE
+  // =========================================================================
+  const GAME = {
+    state: 'TITLE', // TITLE, PLAYER_MENU, BOSS_SPEECH, ENEMY_TURN, GAME_OVER, ENDING
+    route: 'P',     // 'P' or 'G'
+    titleSelect: 0, // 0 = P Route, 1 = G Route
+    time: 0,
+    runStartTime: 0,
+    runElapsed: 0,
+    deathsP: 0,
+    deathsG: 0,
+    shakeTimer: 0,
+    shakeMag: 0,
+    flashAlpha: 0,
+    flashColor: '#ffffff',
+    blackCutTimer: 0,
+    whiteNight: false,
+    darknessAlpha: 0,
+    lightRadiusBonus: 0
+  };
+
+  const PLAYER = {
+    name: 'FRISK',
+    lv: 1,
+    hp: 20,
+    maxHp: 20,
+    kr: 0,
+    krDrainTimer: 0,
+    x: 320,
+    y: 310,
+    vx: 0,
+    vy: 0,
+    speed: 3.1,
+    mode: 'RED', // 'RED' or 'BLUE'
+    gravDir: 'DOWN', // 'DOWN', 'UP', 'LEFT', 'RIGHT'
+    onGround: false,
+    invuln: 0,
+    movedThisFrame: false,
+    items: [],
+    damageReduceNext: 0,
+    slowNext: false
+  };
+
+  const BOSS = {
+    name: '',
+    turn: 0,
+    warmth: 0,       // P Route: 0..100
+    gAttacksLeft: 13, // G Route: 13 FIGHTs needed
+    dodgeOffset: 0,
+    dodgeTimer: 0,
+    missTimer: 0,
+    hitShake: 0,
+    armRaise: 0,
+    armDir: 'DOWN',
+    sweating: false,
+    eyeGlow: true,
+    lanternBroken: false,
+    fakeMercyOffered: false,
+    speechText: '',
+    speechShown: 0,
+    speechTimer: 0,
+    afterSpeechCallback: null
+  };
+
+  const BOX = {
+    x: 32, y: 250, w: 576, h: 140,
+    tx: 32, ty: 250, tw: 576, th: 140
+  };
+
+  const MENU = {
+    substate: 'MAIN', // MAIN, FIGHT_TARGET, FIGHT_BAR, ACT_LIST, ITEM_LIST, MERCY_LIST, TEXT_MSG
+    mainIndex: 0,     // 0:FIGHT, 1:ACT, 2:ITEM, 3:MERCY
+    listIndex: 0,
+    flavorText: '',
+    flavorShown: 0,
+    msgText: '',
+    msgShown: 0,
+    afterMsgCallback: null,
+    fightBarX: 0,
+    fightBarSpeed: 8.5,
+    fightResultTimer: 0,
+    fightHitX: 0,
+    menuBones: [] // G-route bones sliding across bottom buttons!
+  };
+
+  // Attack entities
+  let hazards = [];     // bones, circles, beams, slashes, embers
+  let blasters = [];    // Lantern Blasters
+  let platforms = [];   // Green moving platforms
+  let warnings = [];    // Slam exclamation warnings
+  let particles = [];   // Ambient embers, shatter shards, dust
+  let attackTimer = 0;
+  let attackDuration = 300;
+  let attackUpdater = null;
+
+  // Game Over / Ending visuals
+  let heartShards = [];
+  let gameOverTimer = 0;
+  let endingTimer = 0;
+
+  // =========================================================================
+  // 4. PIXEL ART & UI RENDERERS
+  // =========================================================================
+  function drawHeart(x, y, color = '#ff0000', scale = 2) {
+    const pattern = [
+      '01100110',
+      '11111111',
+      '11111111',
+      '11111111',
+      '01111110',
+      '00111100',
+      '00011000'
+    ];
+    ctx.fillStyle = color;
+    const ox = Math.round(x - (8 * scale) / 2);
+    const oy = Math.round(y - (7 * scale) / 2);
+    for (let r = 0; r < pattern.length; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (pattern[r][c] === '1') {
+          ctx.fillRect(ox + c * scale, oy + r * scale, scale, scale);
+        }
+      }
+    }
+  }
+
+  function drawAsgoreSprite(cx, cy, t) {
+    const bob = Math.sin(t * 2.2) * 3;
+    const warmRatio = BOSS.warmth / 100;
+    const x = Math.round(cx + (BOSS.hitShake > 0 ? (Math.random() - 0.5) * 10 : 0));
+    const y = Math.round(cy + bob);
+
+    ctx.save();
+    // Subtle golden aura as warmth increases
+    if (warmRatio > 0.1) {
+      const grad = ctx.createRadialGradient(x, y - 10, 10, x, y - 10, 85 + warmRatio * 40);
+      grad.addColorStop(0, `rgba(255, 200, 70, ${0.12 + warmRatio * 0.25})`);
+      grad.addColorStop(1, 'rgba(255, 160, 30, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y - 10, 120, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Cloak & Shoulders (black & white pixel style)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 46, y - 18, 92, 74);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(x - 42, y - 14, 84, 66);
+
+    // Mantle trim & armor lines
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 46, y - 18, 92, 6);
+    ctx.fillRect(x - 22, y - 12, 4, 64);
+    ctx.fillRect(x + 18, y - 12, 4, 64);
+    // Delta Rune on chest
+    ctx.fillRect(x - 6, y + 6, 12, 4);
+    ctx.fillRect(x - 10, y + 12, 20, 4);
+    ctx.fillRect(x - 4, y + 18, 8, 4);
+
+    // Head & Crown
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 22, y - 54, 44, 36);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(x - 18, y - 50, 36, 28);
+
+    // Horns
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 32, y - 64, 10, 16);
+    ctx.fillRect(x - 38, y - 70, 8, 10);
+    ctx.fillRect(x + 22, y - 64, 10, 16);
+    ctx.fillRect(x + 30, y - 70, 8, 10);
+
+    // Crown
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 16, y - 64, 32, 10);
+    ctx.fillRect(x - 16, y - 70, 6, 6);
+    ctx.fillRect(x - 3, y - 72, 6, 8);
+    ctx.fillRect(x + 10, y - 70, 6, 6);
+
+    // Beard & Face
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 24, y - 24, 48, 12);
+    ctx.fillRect(x - 16, y - 12, 32, 8);
+    // Eyes (somber, warming up)
+    ctx.fillStyle = warmRatio >= 1 ? '#ffdd55' : '#ffffff';
+    ctx.fillRect(x - 10, y - 40, 5, 5);
+    ctx.fillRect(x + 5, y - 40, 5, 5);
+
+    // Cracked Trident (left side)
+    ctx.fillStyle = '#dddddd';
+    ctx.fillRect(x - 64, y - 60, 4, 112);
+    ctx.fillRect(x - 74, y - 64, 24, 4);
+    ctx.fillRect(x - 74, y - 78, 4, 14);
+    ctx.fillRect(x - 64, y - 82, 4, 22);
+    ctx.fillRect(x - 54, y - 78, 4, 14);
+
+    // Large Glass Lantern (right side)
+    const lx = x + 56;
+    const ly = y + 4 + Math.sin(t * 3.1) * 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(lx - 10, ly - 18, 20, 4);
+    ctx.fillRect(lx - 10, ly + 14, 20, 4);
+    ctx.fillRect(lx - 10, ly - 14, 3, 28);
+    ctx.fillRect(lx + 7, ly - 14, 3, 28);
+    // Flame inside lantern
+    const flameH = 8 + warmRatio * 14 + Math.sin(t * 14) * 2;
+    ctx.fillStyle = warmRatio > 0.5 ? '#ffdd44' : '#ff8822';
+    ctx.fillRect(lx - 4, ly + 12 - flameH, 8, flameH);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(lx - 2, ly + 12 - flameH * 0.5, 4, flameH * 0.5);
+
+    ctx.restore();
+  }
+
+  function drawSansSprite(cx, cy, t) {
+    const bob = Math.sin(t * 4.5) * 2;
+    const x = Math.round(cx + BOSS.dodgeOffset + (BOSS.hitShake > 0 ? (Math.random() - 0.5) * 12 : 0));
+    const y = Math.round(cy + bob);
+    const inv = GAME.whiteNight;
+    const fg = inv ? '#000000' : '#ffffff';
+    const bg = inv ? '#ffffff' : '#000000';
+
+    ctx.save();
+    // Legs / Slippers
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 20, y + 44, 14, 10);
+    ctx.fillRect(x + 6, y + 44, 14, 10);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 18, y + 46, 10, 6);
+    ctx.fillRect(x + 8, y + 46, 10, 6);
+
+    // Shorts (classic black with white stripes)
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 22, y + 22, 44, 22);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 19, y + 24, 17, 18);
+    ctx.fillRect(x + 2, y + 24, 17, 18);
+    // Side stripes
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 18, y + 26, 3, 14);
+    ctx.fillRect(x + 15, y + 26, 3, 14);
+
+    // Hoodie torso
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 30, y - 16, 60, 40);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 26, y - 12, 52, 34);
+
+    // Inner white shirt & ribs
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 10, y - 12, 20, 32);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 6, y - 6, 12, 3);
+    ctx.fillRect(x - 6, y + 1, 12, 3);
+    ctx.fillRect(x - 6, y + 8, 12, 3);
+
+    // Hoodie collar / fluff
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 22, y - 18, 44, 8);
+
+    // Raised arm during gravity slam
+    if (BOSS.armRaise > 0) {
+      ctx.fillStyle = fg;
+      ctx.fillRect(x + 28, y - 28, 14, 22);
+      ctx.fillStyle = bg;
+      ctx.fillRect(x + 31, y - 25, 8, 16);
+      // Cyan magic aura on hand
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillRect(x + 31, y - 34, 8, 6);
+    }
+
+    // Swaying Brass Lantern at Sans' hip (Lanterntale signature)
+    if (!BOSS.lanternBroken) {
+      const sway = Math.sin(t * 3.8) * 3;
+      const lx = x - 34 + sway;
+      const ly = y + 16;
+      ctx.fillStyle = '#d4af37';
+      ctx.fillRect(lx - 6, ly - 10, 12, 3);
+      ctx.fillRect(lx - 6, ly + 8, 12, 3);
+      ctx.fillRect(lx - 6, ly - 7, 2, 15);
+      ctx.fillRect(lx + 4, ly - 7, 2, 15);
+      // Cyan phosphorescent flame
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillRect(lx - 3, ly - 4, 6, 11);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(lx - 1, ly - 1, 2, 6);
+    }
+
+    // Skull Head
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 22, y - 56, 44, 34);
+    ctx.fillRect(x - 18, y - 60, 36, 4);
+    ctx.fillRect(x - 16, y - 22, 32, 6);
+
+    // Eye sockets
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 14, y - 46, 10, 10);
+    ctx.fillRect(x + 4, y - 46, 10, 10);
+
+    // Pupils / Cyan Phosphorescent Left Eye Glow
+    if (BOSS.eyeGlow) {
+      const flicker = Math.sin(t * 28) > 0 ? '#00e5ff' : '#ffee33';
+      ctx.fillStyle = flicker;
+      ctx.fillRect(x + 6, y - 44, 6, 6);
+      // Glow halo
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.35)';
+      ctx.fillRect(x + 2, y - 48, 14, 14);
+      // Right pupil
+      ctx.fillStyle = fg;
+      ctx.fillRect(x - 11, y - 43, 4, 4);
+    } else {
+      ctx.fillStyle = fg;
+      ctx.fillRect(x - 11, y - 43, 4, 4);
+      ctx.fillRect(x + 7, y - 43, 4, 4);
+    }
+
+    // Nose
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 2, y - 35, 4, 4);
+
+    // Iconic wide grin
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 14, y - 28, 28, 6);
+    ctx.fillStyle = fg;
+    for (let tx = -10; tx <= 10; tx += 5) {
+      ctx.fillRect(x + tx, y - 28, 2, 6);
+    }
+
+    // Sweat drops in late phases
+    if (BOSS.sweating) {
+      const sy = (t * 25) % 10;
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillRect(x - 26, y - 50 + sy, 3, 5);
+      ctx.fillRect(x + 24, y - 44 + ((sy + 5) % 10), 3, 5);
+    }
+
+    // MISS text when dodging
+    if (BOSS.missTimer > 0) {
+      ctx.fillStyle = '#cccccc';
+      ctx.font = 'bold 24px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('MISS', cx, cy - 68);
+    }
+
+    ctx.restore();
+  }
+
+  function drawSpeechBubble(text, shownChars) {
+    if (!text) return;
+    const bx = 395, by = 68, bw = 215, bh = 86;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx, by, bw, bh);
+    // Pointer triangle
+    ctx.beginPath();
+    ctx.moveTo(bx, by + 26);
+    ctx.lineTo(bx - 16, by + 34);
+    ctx.lineTo(bx, by + 42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Text
+    ctx.fillStyle = '#000000';
+    ctx.font = '15px "DotGothic16", monospace';
+    ctx.textAlign = 'left';
+    const visible = text.slice(0, Math.floor(shownChars));
+    const lines = visible.split('\n');
+    lines.forEach((line, i) => {
+      ctx.fillText(line, bx + 12, by + 24 + i * 21);
+    });
+    ctx.restore();
+  }
+
+  function drawStatusBar() {
+    const y = 408;
+    const inv = GAME.whiteNight;
+    const textColor = inv ? '#000000' : '#ffffff';
+
+    ctx.save();
+    ctx.fillStyle = textColor;
+    ctx.font = 'bold 18px "Press Start 2P", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(PLAYER.name, 32, y);
+    ctx.fillText(`LV ${PLAYER.lv}`, 160, y);
+
+    // HP Label
+    ctx.font = 'bold 14px "Press Start 2P", monospace';
+    ctx.fillText('HP', 255, y - 1);
+
+    // HP Bar
+    const barX = 290;
+    const barY = y - 16;
+    const barW = GAME.route === 'G' ? 110 : 60;
+    const barH = 20;
+
+    // Red background (empty HP)
+    ctx.fillStyle = '#c00000';
+    ctx.fillRect(barX, barY, barW, barH);
+
+    // Current HP (Yellow) + KR (Purple/Magenta)
+    const hpRatio = Math.max(0, PLAYER.hp / PLAYER.maxHp);
+    const krRatio = Math.max(0, PLAYER.kr / PLAYER.maxHp);
+    const yellowW = Math.max(0, (hpRatio - krRatio) * barW);
+    const purpleW = Math.min(hpRatio, krRatio) * barW;
+
+    ctx.fillStyle = '#ffff00';
+    ctx.fillRect(barX, barY, yellowW, barH);
+    if (purpleW > 0) {
+      ctx.fillStyle = '#ff00ff';
+      ctx.fillRect(barX + yellowW, barY, purpleW, barH);
+    }
+
+    // KR Label & Numbers
+    const numX = barX + barW + 12;
+    if (GAME.route === 'G') {
+      ctx.fillStyle = PLAYER.kr > 0 ? '#ff00ff' : textColor;
+      ctx.font = 'bold 14px "Press Start 2P", monospace';
+      ctx.fillText('KR', numX, y - 1);
+      ctx.font = 'bold 17px "Press Start 2P", monospace';
+      const hpStr = String(Math.ceil(PLAYER.hp)).padStart(2, '0');
+      ctx.fillText(`${hpStr} / ${PLAYER.maxHp}`, numX + 38, y);
+    } else {
+      ctx.fillStyle = textColor;
+      ctx.font = 'bold 17px "Press Start 2P", monospace';
+      const hpStr = String(Math.ceil(PLAYER.hp)).padStart(2, '0');
+      ctx.fillText(`${hpStr} / ${PLAYER.maxHp}`, numX, y);
+
+      // P-Route Warmth Gauge on far right
+      ctx.fillStyle = '#ffdd55';
+      ctx.font = '14px "DotGothic16", monospace';
+      ctx.fillText(`温もり: ${Math.min(100, Math.floor(BOSS.warmth))}%`, 480, y - 2);
+    }
+    ctx.restore();
+  }
+
+  function drawCommandButtons() {
+    const labels = ['FIGHT', 'ACT', 'ITEM', 'MERCY'];
+    const btnW = 112;
+    const btnH = 42;
+    const startX = 32;
+    const gap = 42;
+    const y = 426;
+
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const bx = startX + i * (btnW + gap);
+      const isSelected = (GAME.state === 'PLAYER_MENU' && MENU.substate === 'MAIN' && MENU.mainIndex === i);
+      const isMercyReady = (i === 3 && GAME.route === 'P' && BOSS.warmth >= 100);
+      const color = isSelected ? '#ffff00' : (isMercyReady ? '#ffee55' : '#ff7f27');
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bx, y, btnW, btnH);
+
+      // Icon or Heart when selected
+      if (isSelected) {
+        drawHeart(bx + 18, y + 21, '#ff0000', 2);
+      } else {
+        ctx.fillStyle = color;
+        if (i === 0) { // Sword icon
+          ctx.fillRect(bx + 16, y + 10, 3, 18);
+          ctx.fillRect(bx + 12, y + 22, 11, 3);
+        } else if (i === 1) { // Act waves
+          ctx.fillRect(bx + 12, y + 18, 3, 6);
+          ctx.fillRect(bx + 17, y + 15, 3, 12);
+          ctx.fillRect(bx + 22, y + 12, 3, 18);
+        } else if (i === 2) { // Item pouch
+          ctx.fillRect(bx + 12, y + 16, 12, 12);
+          ctx.fillRect(bx + 15, y + 12, 6, 4);
+        } else { // Mercy X
+          ctx.fillRect(bx + 12, y + 14, 4, 4);
+          ctx.fillRect(bx + 20, y + 14, 4, 4);
+          ctx.fillRect(bx + 16, y + 18, 4, 4);
+          ctx.fillRect(bx + 12, y + 22, 4, 4);
+          ctx.fillRect(bx + 20, y + 22, 4, 4);
+        }
+      }
+
+      ctx.fillStyle = color;
+      ctx.font = 'bold 14px "Press Start 2P", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(labels[i], bx + 32, y + 28);
+    }
+
+    // Draw G-Route Menu Bones sliding across buttons!
+    if (MENU.menuBones.length > 0 && GAME.state === 'PLAYER_MENU') {
+      ctx.fillStyle = '#ffffff';
+      MENU.menuBones.forEach(mb => {
+        ctx.fillRect(mb.x, y - 4, mb.w, btnH + 8);
+        ctx.fillRect(mb.x - 3, y - 6, mb.w + 6, 5);
+        ctx.fillRect(mb.x - 3, y + btnH + 1, mb.w + 6, 5);
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawBattleBox() {
+    const inv = GAME.whiteNight;
+    ctx.save();
+    ctx.fillStyle = inv ? '#ffffff' : '#000000';
+    ctx.fillRect(BOX.x, BOX.y, BOX.w, BOX.h);
+    ctx.strokeStyle = inv ? '#000000' : '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(BOX.x, BOX.y, BOX.w, BOX.h);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 5. ROUTE DATA & INITIALIZATION
+  // =========================================================================
+  function startRoute(route) {
+    AudioEngine.init();
+    GAME.route = route;
+    GAME.state = 'PLAYER_MENU';
+    GAME.runStartTime = performance.now();
+    GAME.whiteNight = false;
+    GAME.darknessAlpha = 0;
+    GAME.lightRadiusBonus = 0;
+    GAME.blackCutTimer = 0;
+
+    hazards = [];
+    blasters = [];
+    platforms = [];
+    warnings = [];
+    particles = [];
+    MENU.menuBones = [];
+    MENU.mainIndex = 0;
+    MENU.listIndex = 0;
+    MENU.substate = 'MAIN';
+
+    BOX.x = BOX.tx = 32;
+    BOX.y = BOX.ty = 250;
+    BOX.w = BOX.tw = 576;
+    BOX.h = BOX.th = 140;
+
+    BOSS.turn = 0;
+    BOSS.warmth = 0;
+    BOSS.gAttacksLeft = 13;
+    BOSS.dodgeOffset = 0;
+    BOSS.dodgeTimer = 0;
+    BOSS.missTimer = 0;
+    BOSS.hitShake = 0;
+    BOSS.armRaise = 0;
+    BOSS.sweating = false;
+    BOSS.eyeGlow = true;
+    BOSS.lanternBroken = false;
+    BOSS.fakeMercyOffered = false;
+
+    PLAYER.invuln = 0;
+    PLAYER.kr = 0;
+    PLAYER.mode = 'RED';
+    PLAYER.gravDir = 'DOWN';
+    PLAYER.damageReduceNext = 0;
+    PLAYER.slowNext = false;
+
+    if (route === 'P') {
+      PLAYER.name = 'FRISK';
+      PLAYER.lv = 1;
+      PLAYER.hp = 20;
+      PLAYER.maxHp = 20;
+      PLAYER.items = [
+        { name: 'シナモンランタンパイ', heal: 99, desc: 'HPが全回復した！温かい香りが広がる。' },
+        { name: '温かいココア', heal: 12, desc: 'HPが12回復した！指先まで温まる。' },
+        { name: '遺跡のクッキー', heal: 8, desc: 'HPが8回復した！優しい甘さだ。' },
+        { name: '遺跡のクッキー', heal: 8, desc: 'HPが8回復した！優しい甘さだ。' },
+        { name: '小さなマッチ', heal: 6, light: 35, desc: 'HPが6回復！ランタンの光が少し広がった。' },
+        { name: '小さなマッチ', heal: 6, light: 35, desc: 'HPが6回復！ランタンの光が少し広がった。' }
+      ];
+      BOSS.name = 'アズゴア';
+      AudioEngine.playBGM('p_route');
+      setMenuFlavor('* 灰の王 アズゴアが 立ちはだかった。\n* 彼のガラスのランタンは 凍てついている。');
+    } else {
+      PLAYER.name = 'FRISK';
+      PLAYER.lv = 19;
+      PLAYER.hp = 92;
+      PLAYER.maxHp = 92;
+      PLAYER.items = [
+        { name: 'バタースコッチパイ', heal: 99, desc: 'HPが全回復した！' },
+        { name: 'インスタント麺', heal: 90, desc: 'そのままバリバリ食べた。HPが90回復！' },
+        { name: '顔の形のステーキ', heal: 60, desc: 'HPが60回復した！' },
+        { name: '雪だるまのかけら', heal: 45, desc: 'HPが45回復した！' },
+        { name: '雪だるまのかけら', heal: 45, desc: 'HPが45回復した！' },
+        { name: '雪だるまのかけら', heal: 45, desc: 'HPが45回復した！' },
+        { name: '蒼い灯油', heal: 40, desc: '冷たい光が身体を巡る。HPが40回復！' },
+        { name: '蒼い灯油', heal: 40, desc: '冷たい光が身体を巡る。HPが40回復！' }
+      ];
+      BOSS.name = 'サンズ';
+      AudioEngine.stopBGM();
+      // G Route starts with Sans' Opening Ambush!
+      startBossSpeech('……おまえの 光は\nまぶしすぎるんだよ。\nみんな 焼き尽くしたな。', () => {
+        startEnemyTurn(0); // Opening Ambush
+      });
+    }
+  }
+
+  function goToTitle() {
+    GAME.state = 'TITLE';
+    GAME.whiteNight = false;
+    AudioEngine.playBGM('title');
+  }
+
+  function setMenuFlavor(text) {
+    MENU.flavorText = text;
+    MENU.flavorShown = 0;
+  }
+
+  function showMenuMessage(text, cb) {
+    MENU.substate = 'TEXT_MSG';
+    MENU.msgText = text;
+    MENU.msgShown = 0;
+    MENU.afterMsgCallback = cb;
+  }
+
+  function startBossSpeech(text, cb) {
+    GAME.state = 'BOSS_SPEECH';
+    BOSS.speechText = text;
+    BOSS.speechShown = 0;
+    BOSS.speechTimer = 0;
+    BOSS.afterSpeechCallback = cb;
+  }
+
+  // =========================================================================
+  // 6. HAZARD & BLASTER HELPERS
+  // =========================================================================
+  function spawnBone(x, y, w, h, vx, vy, color = 'WHITE', life = 300) {
+    hazards.push({ type: 'BONE', x, y, w, h, vx, vy, color, life });
+  }
+
+  function spawnEmber(x, y, vx, vy, r = 6, color = 'GOLD', life = 300) {
+    hazards.push({ type: 'ORB', x, y, vx, vy, r, color, life });
+  }
+
+  function spawnBlaster(tx, ty, angle, delay = 36, fireDur = 22, beamW = 30, color = 'WHITE') {
+    AudioEngine.sfx.blasterCharge();
+    blasters.push({
+      x: tx - Math.cos(angle) * 140,
+      y: ty - Math.sin(angle) * 140,
+      tx, ty, angle,
+      timer: 0, delay, fireDur, beamW, color,
+      fired: false
+    });
+  }
+
+  function triggerSlam(dir, speed = 11) {
+    PLAYER.mode = 'BLUE';
+    PLAYER.gravDir = dir;
+    BOSS.armRaise = 24;
+    BOSS.armDir = dir;
+    if (dir === 'DOWN') PLAYER.vy = speed;
+    if (dir === 'UP') PLAYER.vy = -speed;
+    if (dir === 'LEFT') PLAYER.vx = -speed;
+    if (dir === 'RIGHT') PLAYER.vx = speed;
+    GAME.shakeTimer = 14;
+    GAME.shakeMag = 7;
+    AudioEngine.sfx.slam();
+  }
+
+  function spawnWallSpikeWarning(dir, delay = 24, depth = 36, dur = 26) {
+    warnings.push({ dir, timer: delay, maxTimer: delay, depth, dur });
+  }
+
+  // =========================================================================
+  // 7. ATTACK PATTERNS (P ROUTE: 6 BALANCED, G ROUTE: 12 EXTREME + FINALE)
+  // =========================================================================
+  function startEnemyTurn(phaseOverride = null) {
+    GAME.state = 'ENEMY_TURN';
+    hazards = [];
+    blasters = [];
+    platforms = [];
+    warnings = [];
+    attackTimer = 0;
+    GAME.whiteNight = false;
+
+    const phase = phaseOverride !== null ? phaseOverride : BOSS.turn;
+
+    if (GAME.route === 'P') {
+      setupPRouteAttack(phase % 6);
+    } else {
+      setupGRouteAttack(phase);
+    }
+  }
+
+  // --- P ROUTE: ASGORE (Fair, Fun, Clearable in 1-3 tries) ---
+  function setupPRouteAttack(p) {
+    PLAYER.mode = 'RED';
+    GAME.darknessAlpha = 0.58;
+    const slow = PLAYER.slowNext ? 0.78 : 1.0;
+
+    if (p === 0) {
+      // 1. Falling Ash & Golden Embers
+      BOX.tx = 220; BOX.ty = 230; BOX.tw = 200; BOX.th = 160;
+      attackDuration = 290;
+      attackUpdater = (t) => {
+        if (t % 16 === 0) {
+          const isGold = Math.random() < 0.25;
+          spawnEmber(BOX.x + 12 + Math.random() * (BOX.w - 24), BOX.y - 8, (Math.random() - 0.5) * 0.8, (1.8 + Math.random() * 1.1) * slow, isGold ? 7 : 5, isGold ? 'GOLD' : 'WHITE', 200);
+        }
+      };
+    } else if (p === 1) {
+      // 2. Sweeping Lantern Pendulums
+      BOX.tx = 200; BOX.ty = 230; BOX.tw = 240; BOX.th = 160;
+      attackDuration = 310;
+      attackUpdater = (t) => {
+        if (t % 28 === 0) {
+          const fromLeft = (t / 28) % 2 === 0;
+          const yPos = BOX.y + 25 + Math.random() * (BOX.h - 50);
+          spawnBone(fromLeft ? BOX.x - 10 : BOX.x + BOX.w + 10, yPos, 28, 10, (fromLeft ? 2.8 : -2.8) * slow, Math.sin(t) * 0.5, 'WHITE', 180);
+          if (Math.random() < 0.35) {
+            spawnEmber(fromLeft ? BOX.x : BOX.x + BOX.w, BOX.y + 30 + Math.random() * 100, (fromLeft ? 2.0 : -2.0) * slow, 0, 7, 'GOLD', 180);
+          }
+        }
+      };
+    } else if (p === 2) {
+      // 3. Cyan & Orange Trident Slashes
+      BOX.tx = 220; BOX.ty = 230; BOX.tw = 200; BOX.th = 160;
+      attackDuration = 300;
+      attackUpdater = (t) => {
+        if (t % 55 === 20) {
+          const col = ((t - 20) / 55) % 2 === 0 ? 'CYAN' : 'ORANGE';
+          spawnBone(BOX.x - 14, BOX.y, 16, BOX.h, 3.6 * slow, 0, col, 140);
+        }
+      };
+    } else if (p === 3) {
+      // 4. Expanding Rings of Warmth
+      BOX.tx = 210; BOX.ty = 220; BOX.tw = 220; BOX.th = 170;
+      attackDuration = 300;
+      attackUpdater = (t) => {
+        if (t % 46 === 10) {
+          const cx = BOX.x + BOX.w / 2;
+          const cy = BOX.y + BOX.h / 2;
+          const gapAngle = Math.random() * Math.PI * 2;
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            if (Math.abs(Math.sin((a - gapAngle) / 2)) < 0.25) continue;
+            spawnEmber(cx, cy, Math.cos(a) * 1.9 * slow, Math.sin(a) * 1.9 * slow, 5, i === 0 ? 'GOLD' : 'WHITE', 150);
+          }
+        }
+      };
+    } else if (p === 4) {
+      // 5. Blue Soul Gentle Wave Jumps
+      PLAYER.mode = 'BLUE';
+      PLAYER.gravDir = 'DOWN';
+      BOX.tx = 160; BOX.ty = 250; BOX.tw = 320; BOX.th = 140;
+      attackDuration = 310;
+      attackUpdater = (t) => {
+        if (t % 48 === 10) {
+          const h = 28 + Math.random() * 18;
+          spawnBone(BOX.x + BOX.w + 10, BOX.y + BOX.h - h, 14, h, -3.0 * slow, 0, 'WHITE', 180);
+        }
+        if (t % 90 === 40) {
+          spawnEmber(BOX.x + BOX.w + 10, BOX.y + BOX.h - 68, -2.6 * slow, 0, 7, 'GOLD', 180);
+        }
+      };
+    } else {
+      // 6. Finale Warmth Dance
+      BOX.tx = 210; BOX.ty = 225; BOX.tw = 220; BOX.th = 165;
+      attackDuration = 320;
+      attackUpdater = (t) => {
+        if (t % 20 === 0) {
+          const a = t * 0.12;
+          spawnEmber(BOX.x + BOX.w / 2, BOX.y + 10, Math.cos(a) * 2.2 * slow, Math.abs(Math.sin(a)) * 2.2 * slow + 1.0, 5, t % 60 === 0 ? 'GOLD' : 'WHITE', 160);
+        }
+      };
+    }
+  }
+
+  // --- G ROUTE: SANS (Harder than original Undertale Sans!) ---
+  function setupGRouteAttack(p) {
+    PLAYER.mode = 'RED';
+    GAME.darknessAlpha = 0.25;
+
+    if (p === 0) {
+      // 1. Opening Ambush (初見殺し)
+      BOX.tx = 220; BOX.ty = 225; BOX.tw = 200; BOX.th = 165;
+      attackDuration = 380;
+      attackUpdater = (t) => {
+        if (t === 15) {
+          triggerSlam('DOWN', 14);
+          spawnWallSpikeWarning('DOWN', 22, 48, 32);
+        }
+        if (t === 65) {
+          PLAYER.mode = 'RED';
+        }
+        if (t >= 75 && t <= 190 && t % 11 === 0) {
+          const topH = 40 + Math.sin(t * 0.14) * 32;
+          const gap = 50;
+          spawnBone(BOX.x + BOX.w + 8, BOX.y, 12, topH, -5.6, 0, 'WHITE', 100);
+          spawnBone(BOX.x + BOX.w + 8, BOX.y + topH + gap, 12, BOX.h - topH - gap, -5.6, 0, 'WHITE', 100);
+        }
+        if (t === 215) {
+          spawnBlaster(BOX.x - 45, BOX.y + 35, 0, 26, 18, 28);
+          spawnBlaster(BOX.x + BOX.w + 45, BOX.y + BOX.h - 35, Math.PI, 26, 18, 28);
+        }
+        if (t === 255) {
+          spawnBlaster(BOX.x + 35, BOX.y - 45, Math.PI / 2, 26, 18, 28);
+          spawnBlaster(BOX.x + BOX.w - 35, BOX.y + BOX.h + 45, -Math.PI / 2, 26, 18, 28);
+        }
+        if (t === 295) {
+          spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 28, 22, 34);
+          spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 28, 22, 34);
+        }
+      };
+    } else if (p === 1) {
+      // 2. Darkness Gap Corridor (exact reference screenshot style!)
+      PLAYER.mode = 'BLUE';
+      PLAYER.gravDir = 'DOWN';
+      GAME.darknessAlpha = 0.88;
+      BOX.tx = 120; BOX.ty = 250; BOX.tw = 400; BOX.th = 140;
+      attackDuration = 340;
+      attackUpdater = (t) => {
+        if (t % 30 === 10) {
+          const lowH = 22 + ((t / 30) % 2) * 16;
+          const gap = 36;
+          spawnBone(BOX.x + BOX.w + 10, BOX.y + BOX.h - lowH, 12, lowH, -5.2, 0, 'WHITE', 130);
+          spawnBone(BOX.x + BOX.w + 10, BOX.y, 12, BOX.h - lowH - gap, -5.2, 0, 'WHITE', 130);
+        }
+      };
+    } else if (p === 2) {
+      // 3. Blue/Orange Mix Rush + Aimed Blasters
+      BOX.tx = 160; BOX.ty = 240; BOX.tw = 320; BOX.th = 150;
+      attackDuration = 330;
+      attackUpdater = (t) => {
+        if (t % 32 === 10) {
+          const col = Math.random() < 0.5 ? 'CYAN' : 'ORANGE';
+          const fromLeft = Math.random() < 0.5;
+          spawnBone(fromLeft ? BOX.x - 12 : BOX.x + BOX.w + 12, BOX.y, 14, BOX.h, fromLeft ? 5.8 : -5.8, 0, col, 110);
+        }
+        if (t % 68 === 35) {
+          const a = Math.atan2(PLAYER.y - (BOX.y - 50), PLAYER.x - (BOX.x + BOX.w / 2));
+          spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 50, a, 28, 18, 26);
+        }
+      };
+    } else if (p === 3) {
+      // 4. 4-Way Slam Box
+      BOX.tx = 230; BOX.ty = 220; BOX.tw = 180; BOX.th = 170;
+      attackDuration = 330;
+      const dirs = ['LEFT', 'RIGHT', 'UP', 'DOWN', 'DOWN'];
+      attackUpdater = (t) => {
+        const idx = Math.floor((t - 15) / 58);
+        if ((t - 15) % 58 === 0 && idx >= 0 && idx < dirs.length) {
+          triggerSlam(dirs[idx], 13);
+          spawnWallSpikeWarning(dirs[idx], 23, 46, 26);
+        }
+      };
+    } else if (p === 4) {
+      // 5. Moving Platforms & Blaster Rain
+      PLAYER.mode = 'BLUE';
+      PLAYER.gravDir = 'DOWN';
+      BOX.tx = 140; BOX.ty = 230; BOX.tw = 360; BOX.th = 160;
+      attackDuration = 360;
+      // Floor of bones
+      spawnBone(140, 376, 360, 14, 0, 0, 'WHITE', 360);
+      platforms.push({ x: 180, y: 315, w: 68, h: 8, vx: 2.2 });
+      platforms.push({ x: 360, y: 275, w: 68, h: 8, vx: -2.2 });
+      attackUpdater = (t) => {
+        if (t % 55 === 25) {
+          const side = Math.random() < 0.5;
+          spawnBlaster(side ? BOX.x - 45 : BOX.x + BOX.w + 45, BOX.y + 30 + Math.random() * 90, side ? 0 : Math.PI, 28, 18, 26);
+        }
+      };
+    } else if (p === 5) {
+      // 6. Lantern Spark Cage
+      GAME.darknessAlpha = 0.72;
+      BOX.tx = 220; BOX.ty = 215; BOX.tw = 200; BOX.th = 175;
+      attackDuration = 330;
+      attackUpdater = (t) => {
+        if (t % 22 === 0) {
+          const a = t * 0.16;
+          const cx = BOX.x + BOX.w / 2, cy = BOX.y + BOX.h / 2;
+          for (let k = 0; k < 4; k++) {
+            const ang = a + (k * Math.PI) / 2;
+            spawnEmber(cx + Math.cos(ang) * 115, cy + Math.sin(ang) * 115, -Math.cos(ang) * 3.1, -Math.sin(ang) * 3.1, 6, 'WHITE', 100);
+          }
+        }
+        if (t % 64 === 30) {
+          spawnBone(BOX.x, BOX.y - 10, BOX.w, 12, 0, 4.4, t % 128 === 30 ? 'CYAN' : 'ORANGE', 90);
+        }
+      };
+    } else if (p === 6) {
+      // 7. Darkness Blink & Teleporting Formations
+      GAME.darknessAlpha = 0.85;
+      BOX.tx = 210; BOX.ty = 220; BOX.tw = 220; BOX.th = 170;
+      attackDuration = 320;
+      attackUpdater = (t) => {
+        if (t % 55 === 10) {
+          GAME.blackCutTimer = 7;
+          AudioEngine.sfx.flashCut();
+          const horiz = Math.random() < 0.5;
+          if (horiz) {
+            spawnBone(BOX.x - 10, BOX.y + 20, 14, 50, 5.4, 0, 'WHITE', 90);
+            spawnBone(BOX.x + BOX.w + 10, BOX.y + BOX.h - 70, 14, 50, -5.4, 0, 'WHITE', 90);
+          } else {
+            spawnBlaster(BOX.x + 30 + Math.random() * 160, BOX.y - 45, Math.PI / 2, 24, 16, 26);
+          }
+        }
+      };
+    } else if (p === 7) {
+      // 8. Phase 2 Flash-Cut Attacks (5 rapid swaps!)
+      BOX.tx = 220; BOX.ty = 220; BOX.tw = 200; BOX.th = 170;
+      attackDuration = 360;
+      attackUpdater = (t) => {
+        if (t % 68 === 5) {
+          GAME.blackCutTimer = 8;
+          AudioEngine.sfx.flashCut();
+          hazards = [];
+          const step = Math.floor(t / 68);
+          if (step === 0) {
+            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 22, 16, 30);
+            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 22, 16, 30);
+          } else if (step === 1) {
+            triggerSlam('DOWN', 13);
+            spawnWallSpikeWarning('DOWN', 22, 46, 26);
+          } else if (step === 2) {
+            PLAYER.mode = 'RED';
+            spawnBone(BOX.x - 12, BOX.y, 16, BOX.h, 6.2, 0, 'ORANGE', 60);
+            spawnBone(BOX.x + BOX.w + 12, BOX.y, 16, BOX.h, -6.2, 0, 'CYAN', 60);
+          } else if (step === 3) {
+            triggerSlam('UP', 13);
+            spawnWallSpikeWarning('UP', 22, 46, 26);
+          } else {
+            PLAYER.mode = 'RED';
+            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 22, 18, 32);
+            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 22, 18, 32);
+          }
+        }
+      };
+    } else if (p === 8) {
+      // 9. Double Spiral Lantern Blasters
+      BOX.tx = 220; BOX.ty = 215; BOX.tw = 200; BOX.th = 175;
+      attackDuration = 340;
+      attackUpdater = (t) => {
+        if (t % 42 === 10) {
+          const cross = ((t - 10) / 42) % 2 === 0;
+          if (cross) {
+            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 24, 16, 28);
+            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 24, 16, 28);
+          } else {
+            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 24, 16, 28);
+            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 24, 16, 28);
+          }
+        }
+      };
+    } else if (p === 9) {
+      // 10. White Night Inversion (白夜の反転)
+      GAME.whiteNight = true;
+      GAME.darknessAlpha = 0;
+      BOX.tx = 200; BOX.ty = 220; BOX.tw = 240; BOX.th = 170;
+      attackDuration = 340;
+      attackUpdater = (t) => {
+        if (t % 14 === 0) {
+          spawnEmber(BOX.x + Math.random() * BOX.w, BOX.y - 10, (Math.random() - 0.5) * 3.5, 4.2 + Math.random() * 1.8, 6, 'WHITE', 100);
+        }
+        if (t % 95 === 45) {
+          const d = t % 190 === 45 ? 'LEFT' : 'RIGHT';
+          triggerSlam(d, 13);
+          spawnWallSpikeWarning(d, 22, 42, 24);
+        }
+      };
+    } else if (p === 10) {
+      // 11. Shrinking Lantern Weave
+      GAME.darknessAlpha = 0.92;
+      BOX.tx = 180; BOX.ty = 225; BOX.tw = 280; BOX.th = 165;
+      attackDuration = 340;
+      attackUpdater = (t) => {
+        if (t % 18 === 0) {
+          const topH = 35 + Math.sin(t * 0.12) * 30;
+          spawnBone(BOX.x + BOX.w + 10, BOX.y, 12, topH, -5.0, 0, 'WHITE', 100);
+          spawnBone(BOX.x + BOX.w + 10, BOX.y + topH + 56, 12, BOX.h - topH - 56, -5.0, 0, 'WHITE', 100);
+        }
+      };
+    } else {
+      // 12. FINAL SPECIAL ATTACK (蒼き燐光の終焉)
+      BOX.tx = 220; BOX.ty = 215; BOX.tw = 200; BOX.th = 175;
+      attackDuration = 720;
+      const slamDirs = ['DOWN', 'UP', 'LEFT', 'RIGHT', 'DOWN', 'UP'];
+      attackUpdater = (t) => {
+        // Stage 1: 6 Rapid Wall Slams (t: 10..210)
+        if (t >= 10 && t < 220 && (t - 10) % 34 === 0) {
+          const idx = Math.floor((t - 10) / 34);
+          if (idx < slamDirs.length) {
+            triggerSlam(slamDirs[idx], 14);
+            spawnWallSpikeWarning(slamDirs[idx], 19, 44, 20);
+          }
+        }
+        // Stage 2: Super-fast sine-wave bone corridor (t: 230..410)
+        if (t === 225) {
+          PLAYER.mode = 'RED';
+          BOX.tx = 130; BOX.ty = 240; BOX.tw = 380; BOX.th = 150;
+        }
+        if (t >= 240 && t <= 410 && t % 8 === 0) {
+          const topH = 38 + Math.sin(t * 0.16) * 32;
+          spawnBone(BOX.x + BOX.w + 8, BOX.y, 12, topH, -6.5, 0, 'WHITE', 95);
+          spawnBone(BOX.x + BOX.w + 8, BOX.y + topH + 46, 12, BOX.h - topH - 46, -6.5, 0, 'WHITE', 95);
+        }
+        // Stage 3: 360-degree Rotating Ring of Lantern Blasters (t: 440..670)
+        if (t === 435) {
+          BOX.tx = 220; BOX.ty = 210; BOX.tw = 200; BOX.th = 180;
+          GAME.whiteNight = true;
+        }
+        if (t >= 455 && t <= 665 && t % 12 === 0) {
+          const ang = (t - 455) * 0.14;
+          const cx = BOX.x + BOX.w / 2;
+          const cy = BOX.y + BOX.h / 2;
+          const bx = cx + Math.cos(ang) * 145;
+          const by = cy + Math.sin(ang) * 145;
+          spawnBlaster(bx, by, ang + Math.PI, 20, 14, 26);
+        }
+        if (t === 680) {
+          GAME.whiteNight = false;
+        }
+      };
+    }
+  }
+
+  // =========================================================================
+  // 8. PLAYER DAMAGE, KR, AND COLLISION
+  // =========================================================================
+  function damagePlayer(amount, isMenuBone = false) {
+    if (GAME.route === 'P') {
+      if (PLAYER.invuln > 0) return;
+      const dmg = Math.max(1, amount - PLAYER.damageReduceNext);
+      PLAYER.hp = Math.max(0, PLAYER.hp - dmg);
+      PLAYER.invuln = 54; // ~0.9s generous i-frames
+      GAME.shakeTimer = 10;
+      GAME.shakeMag = 5;
+      AudioEngine.sfx.hit();
+      if (PLAYER.hp <= 0) triggerGameOver();
+    } else {
+      // G Route: Zero i-frames + KR Karma!
+      if (isMenuBone && PLAYER.hp <= 1) return; // Menu bones can't kill at 1 HP
+      PLAYER.hp = Math.max(isMenuBone ? 1 : 0, PLAYER.hp - 1);
+      if (PLAYER.kr < 40) PLAYER.kr = Math.min(40, PLAYER.kr + 1.5);
+      AudioEngine.sfx.krTick();
+      if (PLAYER.hp <= 0) triggerGameOver();
+    }
+  }
+
+  function triggerGameOver() {
+    GAME.state = 'GAME_OVER';
+    GAME.whiteNight = false;
+    AudioEngine.stopBGM();
+    AudioEngine.sfx.shatter();
+    if (GAME.route === 'P') GAME.deathsP++;
+    else GAME.deathsG++;
+
+    gameOverTimer = 0;
+    heartShards = [];
+    for (let i = 0; i < 8; i++) {
+      heartShards.push({
+        x: PLAYER.x, y: PLAYER.y,
+        vx: (Math.random() - 0.5) * 7,
+        vy: -2 - Math.random() * 5
+      });
+    }
+  }
+
+  function triggerEnding() {
+    GAME.state = 'ENDING';
+    GAME.runElapsed = (performance.now() - GAME.runStartTime) / 1000;
+    endingTimer = 0;
+    AudioEngine.stopBGM();
+    if (GAME.route === 'P') {
+      AudioEngine.sfx.lanternChime();
+    } else {
+      AudioEngine.sfx.shatter();
+    }
+  }
+
+  // =========================================================================
+  // 9. UPDATE LOOP (FIXED-STEP / CLAMPED DT)
+  // =========================================================================
+  function update(dt) {
+    const step = dt * 60;
+    GAME.time += dt;
+
+    if (GAME.shakeTimer > 0) GAME.shakeTimer -= step;
+    if (GAME.blackCutTimer > 0) GAME.blackCutTimer -= step;
+    if (BOSS.armRaise > 0) BOSS.armRaise -= step;
+    if (BOSS.hitShake > 0) BOSS.hitShake -= step;
+    if (BOSS.missTimer > 0) BOSS.missTimer -= step;
+    if (BOSS.dodgeTimer > 0) {
+      BOSS.dodgeTimer -= step;
+      if (BOSS.dodgeTimer <= 0) BOSS.dodgeOffset = 0;
+    }
+
+    // Smoothly interpolate Battle Box
+    const lerp = Math.min(1, 0.22 * step);
+    BOX.x += (BOX.tx - BOX.x) * lerp;
+    BOX.y += (BOX.ty - BOX.y) * lerp;
+    BOX.w += (BOX.tw - BOX.w) * lerp;
+    BOX.h += (BOX.th - BOX.h) * lerp;
+
+    if (GAME.state === 'TITLE') {
+      updateTitle(step);
+    } else if (GAME.state === 'PLAYER_MENU') {
+      updatePlayerMenu(step);
+    } else if (GAME.state === 'BOSS_SPEECH') {
+      updateBossSpeech(step);
+    } else if (GAME.state === 'ENEMY_TURN') {
+      updateEnemyTurn(step);
+    } else if (GAME.state === 'GAME_OVER') {
+      updateGameOver(step);
+    } else if (GAME.state === 'ENDING') {
+      endingTimer += dt;
+      if (endingTimer > 2.0 && (justPressed.confirm || justPressed.retry)) {
+        goToTitle();
+      }
+    }
+
+    // Clear justPressed flags
+    for (const k in justPressed) justPressed[k] = false;
+  }
+
+  function updateTitle(step) {
+    // Ambient embers
+    if (Math.random() < 0.15) {
+      particles.push({
+        x: Math.random() * W, y: H + 10,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: -0.6 - Math.random() * 1.1,
+        life: 240,
+        color: GAME.titleSelect === 0 ? '#ffcc44' : '#00e5ff'
+      });
+    }
+    particles.forEach(p => { p.x += p.vx * step; p.y += p.vy * step; p.life -= step; });
+    particles = particles.filter(p => p.life > 0);
+
+    if (justPressed.up || justPressed.down) {
+      GAME.titleSelect = GAME.titleSelect === 0 ? 1 : 0;
+      AudioEngine.sfx.move();
+    }
+    if (justPressed.confirm) {
+      AudioEngine.sfx.select();
+      startRoute(GAME.titleSelect === 0 ? 'P' : 'G');
+    }
+  }
+
+  function updatePlayerMenu(step) {
+    // KR still drains slowly in menu (down to 1 HP)
+    if (GAME.route === 'G' && PLAYER.kr > 0) {
+      PLAYER.krDrainTimer += step;
+      if (PLAYER.krDrainTimer >= 24) {
+        PLAYER.krDrainTimer = 0;
+        PLAYER.kr = Math.max(0, PLAYER.kr - 1);
+        if (PLAYER.hp > 1) PLAYER.hp = Math.max(1, PLAYER.hp - 1);
+      }
+    }
+
+    // G-Route Menu Bones (Turn 4+)
+    if (GAME.route === 'G' && BOSS.turn >= 4 && MENU.substate === 'MAIN') {
+      if (Math.random() < 0.025 * step) {
+        MENU.menuBones.push({ x: W + 10, w: 10, vx: -4.2 });
+      }
+      const btnW = 112, startX = 32, gap = 42;
+      const heartX = startX + MENU.mainIndex * (btnW + gap) + 18;
+      MENU.menuBones.forEach(mb => {
+        mb.x += mb.vx * step;
+        if (Math.abs(mb.x + mb.w / 2 - heartX) < 12) {
+          damagePlayer(1, true);
+        }
+      });
+      MENU.menuBones = MENU.menuBones.filter(mb => mb.x > -30);
+    }
+
+    if (MENU.substate === 'MAIN') {
+      MENU.flavorShown = Math.min(MENU.flavorText.length, MENU.flavorShown + 0.7 * step);
+      if (justPressed.left) { MENU.mainIndex = (MENU.mainIndex + 3) % 4; AudioEngine.sfx.move(); }
+      if (justPressed.right) { MENU.mainIndex = (MENU.mainIndex + 1) % 4; AudioEngine.sfx.move(); }
+      if (justPressed.confirm) {
+        AudioEngine.sfx.select();
+        MENU.listIndex = 0;
+        if (MENU.mainIndex === 0) MENU.substate = 'FIGHT_TARGET';
+        else if (MENU.mainIndex === 1) MENU.substate = 'ACT_LIST';
+        else if (MENU.mainIndex === 2) {
+          if (PLAYER.items.length === 0) {
+            showMenuMessage('* アイテムを 持っていない！', () => { MENU.substate = 'MAIN'; });
+          } else {
+            MENU.substate = 'ITEM_LIST';
+          }
+        } else if (MENU.mainIndex === 3) MENU.substate = 'MERCY_LIST';
+      }
+    } else if (MENU.substate === 'FIGHT_TARGET') {
+      if (justPressed.cancel) { AudioEngine.sfx.cancel(); MENU.substate = 'MAIN'; }
+      if (justPressed.confirm) {
+        AudioEngine.sfx.select();
+        MENU.substate = 'FIGHT_BAR';
+        MENU.fightBarX = BOX.x + 12;
+        MENU.fightResultTimer = 0;
+      }
+    } else if (MENU.substate === 'FIGHT_BAR') {
+      if (MENU.fightResultTimer === 0) {
+        MENU.fightBarX += MENU.fightBarSpeed * step;
+        if (justPressed.confirm || MENU.fightBarX >= BOX.x + BOX.w - 14) {
+          MENU.fightHitX = MENU.fightBarX;
+          MENU.fightResultTimer = 38;
+          AudioEngine.sfx.slash();
+          if (GAME.route === 'G') {
+            if (BOSS.gAttacksLeft > 1) {
+              // Sans dodges!
+              BOSS.dodgeOffset = -68;
+              BOSS.dodgeTimer = 42;
+              BOSS.missTimer = 42;
+            } else {
+              // 13th hit shatters his lantern!
+              BOSS.hitShake = 45;
+              BOSS.lanternBroken = true;
+              AudioEngine.sfx.shatter();
+            }
+          } else {
+            BOSS.hitShake = 22;
+          }
+        }
+      } else {
+        MENU.fightResultTimer -= step;
+        if (MENU.fightResultTimer <= 0) {
+          if (GAME.route === 'G') {
+            BOSS.gAttacksLeft--;
+            if (BOSS.gAttacksLeft <= 0) {
+              startBossSpeech('……はは。ランタンが……\n割れて しまったな。\n……おまえの 勝ちだ。', () => {
+                triggerEnding();
+              });
+            } else {
+              BOSS.turn++;
+              if (BOSS.turn >= 8) BOSS.sweating = true;
+              if (BOSS.turn === 6 && !BOSS.fakeMercyOffered) {
+                BOSS.fakeMercyOffered = true;
+                startBossSpeech('……なあ、少し休まないか。\nおまえが 灯火を消すなら\nおれも ここでやめるぜ。', () => {
+                  enterPlayerTurn();
+                });
+              } else {
+                startBossSpeech(getSansLine(BOSS.turn), () => startEnemyTurn());
+              }
+            }
+          } else {
+            showMenuMessage('* アズゴアに 攻撃した。\n* だが 彼のランタンは さらに冷たくなった……', () => {
+              BOSS.turn++;
+              startBossSpeech('……戦うしか ないのだな。', () => startEnemyTurn());
+            });
+          }
+        }
+      }
+    } else if (MENU.substate === 'ACT_LIST') {
+      const acts = GAME.route === 'P'
+        ? ['しらべる', '光を強める', '火を分け合う', '光を絞る']
+        : ['しらべる', '光を強める'];
+      if (justPressed.left || justPressed.right) { MENU.listIndex = (MENU.listIndex + 1) % acts.length; AudioEngine.sfx.move(); }
+      if (justPressed.up || justPressed.down) { MENU.listIndex = (MENU.listIndex + 2) % acts.length; AudioEngine.sfx.move(); }
+      if (justPressed.cancel) { AudioEngine.sfx.cancel(); MENU.substate = 'MAIN'; }
+      if (justPressed.confirm) {
+        AudioEngine.sfx.select();
+        const choice = acts[MENU.listIndex];
+        if (GAME.route === 'P') {
+          if (choice === 'しらべる') {
+            showMenuMessage('* アズゴア - ATK 8 DEF 8\n* 灰の王。温もりを分け合えば心を開くかも。', () => nextBossTurnP());
+          } else if (choice === '光を強める') {
+            BOSS.warmth = Math.min(100, BOSS.warmth + 18);
+            GAME.lightRadiusBonus = 30;
+            AudioEngine.sfx.lanternChime();
+            showMenuMessage('* 魂灯の光を強めた！\n* アズゴアの瞳に わずかな温もりが戻った。', () => nextBossTurnP());
+          } else if (choice === '火を分け合う') {
+            BOSS.warmth = Math.min(100, BOSS.warmth + 25);
+            PLAYER.hp = Math.min(PLAYER.maxHp, PLAYER.hp + 2);
+            PLAYER.slowNext = true;
+            AudioEngine.sfx.heal();
+            showMenuMessage('* アズゴアのランタンに 火を分け与えた！\n* HPが2回復し、次の攻撃が少し穏やかになる。', () => nextBossTurnP());
+          } else {
+            PLAYER.damageReduceNext = 1;
+            PLAYER.slowNext = true;
+            showMenuMessage('* 光を静かに絞った。\n* 次のターンの被ダメージが減り、弾速が落ちる。', () => nextBossTurnP());
+          }
+        } else {
+          if (choice === 'しらべる') {
+            showMenuMessage('* サンズ - ATK 1 DEF 1\n* 蒼き燐光の審判者。1ダメージを連続で与えてくる。', () => {
+              BOSS.turn++;
+              startEnemyTurn();
+            });
+          } else {
+            showMenuMessage('* 眩しい光を放った！\n* ……だが サンズは目を細めて笑うだけだ。', () => {
+              BOSS.turn++;
+              startEnemyTurn();
+            });
+          }
+        }
+      }
+    } else if (MENU.substate === 'ITEM_LIST') {
+      const len = PLAYER.items.length;
+      if (justPressed.up || justPressed.down) { MENU.listIndex = (MENU.listIndex + 2) % len; AudioEngine.sfx.move(); }
+      if (justPressed.left || justPressed.right) { MENU.listIndex = (MENU.listIndex + 1) % len; AudioEngine.sfx.move(); }
+      if (justPressed.cancel) { AudioEngine.sfx.cancel(); MENU.substate = 'MAIN'; }
+      if (justPressed.confirm) {
+        const item = PLAYER.items.splice(MENU.listIndex, 1)[0];
+        PLAYER.hp = Math.min(PLAYER.maxHp, PLAYER.hp + item.heal);
+        if (item.light) GAME.lightRadiusBonus += item.light;
+        AudioEngine.sfx.heal();
+        showMenuMessage(`* ${item.name}を 使った！\n* ${item.desc}`, () => {
+          if (GAME.route === 'P') nextBossTurnP();
+          else startEnemyTurn();
+        });
+      }
+    } else if (MENU.substate === 'MERCY_LIST') {
+      if (justPressed.cancel) { AudioEngine.sfx.cancel(); MENU.substate = 'MAIN'; }
+      if (justPressed.confirm) {
+        AudioEngine.sfx.select();
+        if (GAME.route === 'P') {
+          if (BOSS.warmth >= 100) {
+            startBossSpeech('……ああ、なんて 温かい光だ。\nありがとう、暁の旅人よ。\nさあ、光の橋を 架けよう。', () => {
+              triggerEnding();
+            });
+          } else {
+            showMenuMessage('* まだ アズゴアのランタンは冷え切っている。\n* 「ACT」で 温もりを分け与えよう。', () => {
+              MENU.substate = 'MAIN';
+            });
+          }
+        } else {
+          if (BOSS.fakeMercyOffered) {
+            // Dunked On Trap!
+            startBossSpeech('……信じたのか？\nじゃあ、永遠の暗闇で\n眠ってな。', () => {
+              PLAYER.hp = 0;
+              triggerGameOver();
+            });
+          } else {
+            showMenuMessage('* サンズは 逃がしてくれない。', () => { MENU.substate = 'MAIN'; });
+          }
+        }
+      }
+    } else if (MENU.substate === 'TEXT_MSG') {
+      MENU.msgShown = Math.min(MENU.msgText.length, MENU.msgShown + 0.8 * step);
+      if (justPressed.confirm) {
+        if (MENU.msgShown < MENU.msgText.length) {
+          MENU.msgShown = MENU.msgText.length;
+        } else if (MENU.afterMsgCallback) {
+          const cb = MENU.afterMsgCallback;
+          MENU.afterMsgCallback = null;
+          cb();
+        }
+      }
+    }
+  }
+
+  function nextBossTurnP() {
+    BOSS.turn++;
+    const lines = [
+      'この地下には もう\n太陽は 昇らないのだ……',
+      '……その炎、\n少しだけ 懐かしいな。',
+      'おまえの光は\n誰かを 焼くためのものか？',
+      '……いや、違うのだな。\nとても 優しい温もりだ。'
+    ];
+    const line = BOSS.warmth >= 100
+      ? 'ランタンが……\n金色に 輝いている……！\n「MERCY」で 繋いでくれ！'
+      : lines[BOSS.turn % lines.length];
+    startBossSpeech(line, () => startEnemyTurn());
+  }
+
+  function getSansLine(turn) {
+    const lines = [
+      '……まだ 立ってるのか。\nしぶとい 光だな。',
+      '暗闇の中で 自分の\n罪の形が 見えたか？',
+      '青は止まれ、橙は動け。\n……覚えてるよな？',
+      '重力に 逆らえるか？',
+      '足元に 気をつけな。',
+      '光が 強すぎるほど\n影は 濃くなるんだぜ。',
+      '……本気で行くぜ。\n瞬きするなよ。',
+      'ほら、画面が\nチカチカするだろ？',
+      '蒼い燐光が\nおまえを 焼き切る。',
+      '……白夜だ。\nおまえの望んだ 虚無だぜ。',
+      '……はぁ、はぁ……\n次が 最後の切り札だ！',
+      'これで 終わりだッ！！'
+    ];
+    return lines[Math.min(lines.length - 1, Math.max(0, turn - 1))];
+  }
+
+  function updateBossSpeech(step) {
+    const prev = Math.floor(BOSS.speechShown);
+    BOSS.speechShown = Math.min(BOSS.speechText.length, BOSS.speechShown + 0.55 * step);
+    if (Math.floor(BOSS.speechShown) > prev && BOSS.speechText[prev] !== ' ' && BOSS.speechText[prev] !== '\n') {
+      if (GAME.route === 'P') AudioEngine.sfx.voiceAsgore();
+      else AudioEngine.sfx.voiceSans();
+    }
+    if (justPressed.confirm) {
+      if (BOSS.speechShown < BOSS.speechText.length) {
+        BOSS.speechShown = BOSS.speechText.length;
+      } else if (BOSS.afterSpeechCallback) {
+        const cb = BOSS.afterSpeechCallback;
+        BOSS.afterSpeechCallback = null;
+        cb();
+      }
+    }
+  }
+
+  function enterPlayerTurn() {
+    GAME.state = 'PLAYER_MENU';
+    GAME.whiteNight = false;
+    GAME.darknessAlpha = 0;
+    PLAYER.damageReduceNext = 0;
+    PLAYER.slowNext = false;
+    BOX.tx = 32; BOX.ty = 250; BOX.tw = 576; BOX.th = 140;
+    MENU.substate = 'MAIN';
+
+    if (GAME.route === 'G' && BOSS.turn === 0) {
+      // Kick in G-Route BGM right after Opening Ambush!
+      AudioEngine.playBGM('g_route');
+      BOSS.turn = 1;
+      setMenuFlavor('* 蒼い燐光が 辺りを照らす。\n* サンズとの 本気の戦いが始まった。');
+    } else if (GAME.route === 'P') {
+      if (BOSS.warmth >= 100) {
+        setMenuFlavor('* アズゴアのランタンが 金色に輝いている！\n* 「MERCY」で 灯火を繋ぐことができる。');
+      } else {
+        setMenuFlavor(`* アズゴアは 静かにランタンを掲げている。\n* (現在の温もり: ${Math.floor(BOSS.warmth)}%)`);
+      }
+    } else {
+      setMenuFlavor(`* サンズの左目が 蒼く揺らめいている。\n* (残り攻撃回数目安: ${BOSS.gAttacksLeft})`);
+    }
+  }
+
+  function updateEnemyTurn(step) {
+    // Keep player inside box on first frame
+    if (attackTimer === 0) {
+      PLAYER.x = BOX.tx + BOX.tw / 2;
+      PLAYER.y = BOX.ty + BOX.th / 2;
+      PLAYER.vx = 0;
+      PLAYER.vy = 0;
+    }
+
+    attackTimer += step;
+    if (PLAYER.invuln > 0) PLAYER.invuln -= step;
+
+    // KR Drain during enemy turn
+    if (GAME.route === 'G' && PLAYER.kr > 0) {
+      PLAYER.krDrainTimer += step;
+      if (PLAYER.krDrainTimer >= 16) {
+        PLAYER.krDrainTimer = 0;
+        PLAYER.kr = Math.max(0, PLAYER.kr - 1);
+        if (PLAYER.hp > 1) PLAYER.hp = Math.max(1, PLAYER.hp - 1);
+      }
+    }
+
+    // Run pattern script
+    if (attackUpdater) attackUpdater(Math.floor(attackTimer));
+
+    // Player Movement (RED vs BLUE Soul)
+    const oldX = PLAYER.x, oldY = PLAYER.y;
+    const spd = PLAYER.speed * step;
+
+    if (PLAYER.mode === 'RED') {
+      let dx = 0, dy = 0;
+      if (keys.left) dx -= 1;
+      if (keys.right) dx += 1;
+      if (keys.up) dy -= 1;
+      if (keys.down) dy += 1;
+      if (dx !== 0 && dy !== 0) { dx *= 0.707; dy *= 0.707; }
+      PLAYER.x += dx * spd;
+      PLAYER.y += dy * spd;
+    } else {
+      // BLUE SOUL GRAVITY MODE (4-way support!)
+      const g = 0.42 * step;
+      const jumpSpd = 6.8;
+      if (PLAYER.gravDir === 'DOWN') {
+        if (keys.left) PLAYER.x -= spd;
+        if (keys.right) PLAYER.x += spd;
+        if (keys.up && PLAYER.onGround) { PLAYER.vy = -jumpSpd; PLAYER.onGround = false; }
+        if (!keys.up && PLAYER.vy < -2.2) PLAYER.vy *= 0.65; // Variable jump height
+        PLAYER.vy += g;
+        PLAYER.y += PLAYER.vy * step;
+      } else if (PLAYER.gravDir === 'UP') {
+        if (keys.left) PLAYER.x -= spd;
+        if (keys.right) PLAYER.x += spd;
+        if (keys.down && PLAYER.onGround) { PLAYER.vy = jumpSpd; PLAYER.onGround = false; }
+        if (!keys.down && PLAYER.vy > 2.2) PLAYER.vy *= 0.65;
+        PLAYER.vy -= g;
+        PLAYER.y += PLAYER.vy * step;
+      } else if (PLAYER.gravDir === 'LEFT') {
+        if (keys.up) PLAYER.y -= spd;
+        if (keys.down) PLAYER.y += spd;
+        if (keys.right && PLAYER.onGround) { PLAYER.vx = jumpSpd; PLAYER.onGround = false; }
+        if (!keys.right && PLAYER.vx > 2.2) PLAYER.vx *= 0.65;
+        PLAYER.vx -= g;
+        PLAYER.x += PLAYER.vx * step;
+      } else if (PLAYER.gravDir === 'RIGHT') {
+        if (keys.up) PLAYER.y -= spd;
+        if (keys.down) PLAYER.y += spd;
+        if (keys.left && PLAYER.onGround) { PLAYER.vx = -jumpSpd; PLAYER.onGround = false; }
+        if (!keys.left && PLAYER.vx < -2.2) PLAYER.vx *= 0.65;
+        PLAYER.vx += g;
+        PLAYER.x += PLAYER.vx * step;
+      }
+    }
+
+    // Clamp to battle box & check ground
+    const pad = 10;
+    PLAYER.onGround = false;
+    if (PLAYER.x < BOX.x + pad) {
+      PLAYER.x = BOX.x + pad;
+      if (PLAYER.gravDir === 'LEFT') { PLAYER.vx = 0; PLAYER.onGround = true; }
+    }
+    if (PLAYER.x > BOX.x + BOX.w - pad) {
+      PLAYER.x = BOX.x + BOX.w - pad;
+      if (PLAYER.gravDir === 'RIGHT') { PLAYER.vx = 0; PLAYER.onGround = true; }
+    }
+    if (PLAYER.y < BOX.y + pad) {
+      PLAYER.y = BOX.y + pad;
+      if (PLAYER.gravDir === 'UP') { PLAYER.vy = 0; PLAYER.onGround = true; }
+    }
+    if (PLAYER.y > BOX.y + BOX.h - pad) {
+      PLAYER.y = BOX.y + BOX.h - pad;
+      if (PLAYER.gravDir === 'DOWN') { PLAYER.vy = 0; PLAYER.onGround = true; }
+    }
+
+    // Moving Green Platforms
+    platforms.forEach(pl => {
+      pl.x += pl.vx * step;
+      if (pl.x < BOX.x + 8 || pl.x + pl.w > BOX.x + BOX.w - 8) pl.vx *= -1;
+      if (PLAYER.mode === 'BLUE' && PLAYER.gravDir === 'DOWN' && PLAYER.vy >= 0) {
+        if (PLAYER.x > pl.x - 4 && PLAYER.x < pl.x + pl.w + 4 && PLAYER.y + 8 >= pl.y && PLAYER.y + 8 <= pl.y + 12) {
+          PLAYER.y = pl.y - 8;
+          PLAYER.vy = 0;
+          PLAYER.onGround = true;
+          PLAYER.x += pl.vx * step;
+        }
+      }
+    });
+
+    PLAYER.movedThisFrame = (Math.hypot(PLAYER.x - oldX, PLAYER.y - oldY) > 0.35);
+
+    // Wall Spike Warnings -> Spawn instant wall bone spike
+    warnings.forEach(w => {
+      w.timer -= step;
+      if (w.timer <= 0) {
+        if (w.dir === 'DOWN') spawnBone(BOX.x, BOX.y + BOX.h - w.depth, BOX.w, w.depth, 0, 0, 'WHITE', w.dur);
+        if (w.dir === 'UP') spawnBone(BOX.x, BOX.y, BOX.w, w.depth, 0, 0, 'WHITE', w.dur);
+        if (w.dir === 'LEFT') spawnBone(BOX.x, BOX.y, w.depth, BOX.h, 0, 0, 'WHITE', w.dur);
+        if (w.dir === 'RIGHT') spawnBone(BOX.x + BOX.w - w.depth, BOX.y, w.depth, BOX.h, 0, 0, 'WHITE', w.dur);
+      }
+    });
+    warnings = warnings.filter(w => w.timer > 0);
+
+    // Update Hazards & Fair Hitbox Collision (8x8px heart hitbox)
+    const hb = 4;
+    hazards.forEach(h => {
+      h.x += h.vx * step;
+      h.y += h.vy * step;
+      h.life -= step;
+
+      let hit = false;
+      if (h.type === 'BONE') {
+        hit = (PLAYER.x + hb > h.x && PLAYER.x - hb < h.x + h.w && PLAYER.y + hb > h.y && PLAYER.y - hb < h.y + h.h);
+      } else if (h.type === 'ORB') {
+        hit = (Math.hypot(PLAYER.x - h.x, PLAYER.y - h.y) < h.r + hb);
+      }
+
+      if (hit) {
+        if (h.color === 'GOLD') {
+          // P-Route Gold Ember heals +2 HP & +5% Warmth!
+          PLAYER.hp = Math.min(PLAYER.maxHp, PLAYER.hp + 2);
+          BOSS.warmth = Math.min(100, BOSS.warmth + 5);
+          AudioEngine.sfx.lanternChime();
+          h.life = 0;
+        } else if (h.color === 'CYAN') {
+          if (PLAYER.movedThisFrame) damagePlayer(3);
+        } else if (h.color === 'ORANGE') {
+          if (!PLAYER.movedThisFrame) damagePlayer(3);
+        } else {
+          damagePlayer(4);
+        }
+      }
+    });
+    hazards = hazards.filter(h => h.life > 0);
+
+    // Update Lantern Blasters
+    blasters.forEach(b => {
+      b.timer += step;
+      b.x += (b.tx - b.x) * Math.min(1, 0.22 * step);
+      b.y += (b.ty - b.y) * Math.min(1, 0.22 * step);
+
+      if (b.timer >= b.delay && !b.fired) {
+        b.fired = true;
+        GAME.shakeTimer = 10;
+        GAME.shakeMag = 5;
+        AudioEngine.sfx.blasterFire();
+      }
+
+      // Beam collision
+      if (b.fired && b.timer < b.delay + b.fireDur) {
+        const dx = PLAYER.x - b.x;
+        const dy = PLAYER.y - b.y;
+        const along = dx * Math.cos(b.angle) + dy * Math.sin(b.angle);
+        const perp = Math.abs(-dx * Math.sin(b.angle) + dy * Math.cos(b.angle));
+        if (along > 0 && perp < b.beamW * 0.42 + hb) {
+          damagePlayer(4);
+        }
+      }
+    });
+    blasters = blasters.filter(b => b.timer < b.delay + b.fireDur + 10);
+
+    // End of enemy turn
+    if (attackTimer >= attackDuration) {
+      enterPlayerTurn();
+    }
+  }
+
+  function updateGameOver(step) {
+    gameOverTimer += step;
+    if (gameOverTimer > 28) {
+      heartShards.forEach(s => {
+        s.x += s.vx * step;
+        s.y += s.vy * step;
+        s.vy += 0.2 * step;
+      });
+    }
+    if (gameOverTimer > 40 && (justPressed.confirm || justPressed.retry)) {
+      startRoute(GAME.route);
+    }
+  }
+
+  // =========================================================================
+  // 10. MAIN RENDER LOOP
+  // =========================================================================
+  function render() {
+    ctx.save();
+
+    // Screen Shake
+    if (GAME.shakeTimer > 0) {
+      const sx = (Math.random() - 0.5) * GAME.shakeMag * 2;
+      const sy = (Math.random() - 0.5) * GAME.shakeMag * 2;
+      ctx.translate(sx, sy);
+    }
+
+    // Background
+    ctx.fillStyle = GAME.whiteNight ? '#ffffff' : '#000000';
+    ctx.fillRect(0, 0, W, H);
+
+    if (GAME.state === 'TITLE') {
+      renderTitle();
+    } else if (GAME.state === 'GAME_OVER') {
+      renderGameOver();
+    } else if (GAME.state === 'ENDING') {
+      renderEnding();
+    } else {
+      renderBattle();
+    }
+
+    // G-Route Phase 2 Flash-Cut black blink
+    if (GAME.blackCutTimer > 0) {
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    ctx.restore();
+  }
+
+  function renderTitle() {
+    // Drifting embers
+    particles.forEach(p => {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.min(1, p.life / 80);
+      ctx.fillRect(p.x, p.y, 4, 4);
+    });
+    ctx.globalAlpha = 1;
+
+    // Glowing Pixel Lantern at top center
+    const lx = W / 2, ly = 112;
+    const glow = ctx.createRadialGradient(lx, ly, 6, lx, ly, 90);
+    glow.addColorStop(0, GAME.titleSelect === 0 ? 'rgba(255, 200, 60, 0.45)' : 'rgba(0, 229, 255, 0.45)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(lx, ly, 90, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(lx - 14, ly - 24, 28, 4);
+    ctx.fillRect(lx - 14, ly + 20, 28, 4);
+    ctx.fillRect(lx - 14, ly - 20, 4, 40);
+    ctx.fillRect(lx + 10, ly - 20, 4, 40);
+    ctx.fillStyle = GAME.titleSelect === 0 ? '#ffdd44' : '#00e5ff';
+    const fh = 18 + Math.sin(GAME.time * 10) * 3;
+    ctx.fillRect(lx - 6, ly + 18 - fh, 12, fh);
+
+    // Title Text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('LANTERNTALE', W / 2, 192);
+    ctx.fillStyle = '#aaaaaa';
+    ctx.font = '15px "DotGothic16", monospace';
+    ctx.fillText('― 魂灯と白夜の地下世界 ―', W / 2, 220);
+
+    // Route Selection Cards
+    const opts = [
+      { title: 'Pルート：灯火の継承', sub: 'BOSS: アズゴア（灰の王）  [NORMAL - 数回でクリア可能]', col: '#ffdd44' },
+      { title: 'Gルート：白夜の虚無', sub: 'BOSS: サンズ（蒼き燐光の審判者） [EXTREME - 本家超え鬼畜]', col: '#00e5ff' }
+    ];
+
+    opts.forEach((o, i) => {
+      const y = 265 + i * 78;
+      const sel = GAME.titleSelect === i;
+      ctx.strokeStyle = sel ? o.col : '#444444';
+      ctx.lineWidth = sel ? 3 : 2;
+      ctx.strokeRect(72, y, 496, 62);
+
+      if (sel) drawHeart(96, y + 31, '#ff0000', 2);
+
+      ctx.fillStyle = sel ? o.col : '#cccccc';
+      ctx.font = 'bold 20px "DotGothic16", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(o.title, 120, y + 28);
+
+      ctx.fillStyle = sel ? '#ffffff' : '#777777';
+      ctx.font = '13px "DotGothic16", monospace';
+      ctx.fillText(o.sub, 120, y + 50);
+    });
+
+    ctx.fillStyle = '#888888';
+    ctx.font = '14px "DotGothic16", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('▲▼でルート選択　／　Z または Enter で開始', W / 2, 446);
+  }
+
+  function renderBattle() {
+    // 1. Boss Sprite
+    if (GAME.route === 'P') {
+      drawAsgoreSprite(W / 2, 132, GAME.time);
+    } else {
+      drawSansSprite(W / 2, 134, GAME.time);
+    }
+
+    // 2. Speech Bubble
+    if (GAME.state === 'BOSS_SPEECH') {
+      drawSpeechBubble(BOSS.speechText, BOSS.speechShown);
+    }
+
+    // 3. Battle Box
+    drawBattleBox();
+
+    // 4. Inside Battle Box Content
+    if (GAME.state === 'PLAYER_MENU') {
+      renderMenuInsideBox();
+    } else if (GAME.state === 'ENEMY_TURN') {
+      renderEnemyTurnInsideBox();
+    }
+
+    // 5. Status Bar & 4 Command Buttons
+    drawStatusBar();
+    drawCommandButtons();
+  }
+
+  function renderMenuInsideBox() {
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '20px "DotGothic16", monospace';
+    ctx.textAlign = 'left';
+
+    if (MENU.substate === 'MAIN') {
+      const txt = MENU.flavorText.slice(0, Math.floor(MENU.flavorShown));
+      txt.split('\n').forEach((line, i) => {
+        ctx.fillText(line, BOX.x + 24, BOX.y + 42 + i * 32);
+      });
+    } else if (MENU.substate === 'FIGHT_TARGET') {
+      drawHeart(BOX.x + 36, BOX.y + 38, '#ff0000', 2);
+      ctx.fillText(`* ${BOSS.name}`, BOX.x + 58, BOX.y + 45);
+    } else if (MENU.substate === 'FIGHT_BAR') {
+      // Classic eye-shaped accuracy meter
+      const cx = BOX.x + BOX.w / 2, cy = BOX.y + BOX.h / 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, BOX.w * 0.44, 46, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#00ff66';
+      ctx.fillRect(cx - 12, BOX.y + 16, 24, BOX.h - 32);
+      ctx.fillStyle = '#ffff00';
+      ctx.fillRect(cx - 48, BOX.y + 24, 36, BOX.h - 48);
+      ctx.fillRect(cx + 12, BOX.y + 24, 36, BOX.h - 48);
+
+      // Moving vertical white bar
+      const bx = MENU.fightResultTimer > 0 ? MENU.fightHitX : MENU.fightBarX;
+      ctx.fillStyle = MENU.fightResultTimer > 0 && Math.floor(MENU.fightResultTimer / 3) % 2 === 0 ? '#000000' : '#ffffff';
+      ctx.fillRect(bx - 4, BOX.y + 10, 8, BOX.h - 20);
+    } else if (MENU.substate === 'ACT_LIST') {
+      const acts = GAME.route === 'P'
+        ? ['しらべる', '光を強める', '火を分け合う', '光を絞る']
+        : ['しらべる', '光を強める'];
+      acts.forEach((a, i) => {
+        const col = i % 2, row = Math.floor(i / 2);
+        const ax = BOX.x + 56 + col * 260;
+        const ay = BOX.y + 44 + row * 42;
+        if (MENU.listIndex === i) drawHeart(ax - 22, ay - 7, '#ff0000', 2);
+        ctx.fillText(`* ${a}`, ax, ay);
+      });
+    } else if (MENU.substate === 'ITEM_LIST') {
+      PLAYER.items.forEach((item, i) => {
+        const col = i % 2, row = Math.floor(i / 2);
+        const ix = BOX.x + 52 + col * 268;
+        const iy = BOX.y + 34 + row * 30;
+        if (MENU.listIndex === i) drawHeart(ix - 20, iy - 6, '#ff0000', 2);
+        ctx.font = '17px "DotGothic16", monospace';
+        ctx.fillText(`* ${item.name}`, ix, iy);
+      });
+    } else if (MENU.substate === 'MERCY_LIST') {
+      const label = GAME.route === 'P'
+        ? (BOSS.warmth >= 100 ? '* 灯火を繋ぐ' : '* にがす')
+        : (BOSS.fakeMercyOffered ? '* 灯火を消す（にがす）' : '* にがす');
+      drawHeart(BOX.x + 36, BOX.y + 38, '#ff0000', 2);
+      ctx.fillStyle = (GAME.route === 'P' && BOSS.warmth >= 100) ? '#ffff00' : '#ffffff';
+      ctx.fillText(label, BOX.x + 58, BOX.y + 45);
+    } else if (MENU.substate === 'TEXT_MSG') {
+      const txt = MENU.msgText.slice(0, Math.floor(MENU.msgShown));
+      txt.split('\n').forEach((line, i) => {
+        ctx.fillText(line, BOX.x + 24, BOX.y + 42 + i * 32);
+      });
+    }
+    ctx.restore();
+  }
+
+  function renderEnemyTurnInsideBox() {
+    const inv = GAME.whiteNight;
+
+    // Clip hazards to battle box
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(BOX.x + 2, BOX.y + 2, BOX.w - 4, BOX.h - 4);
+    ctx.clip();
+
+    // Moving Green Platforms
+    ctx.fillStyle = '#00dd55';
+    platforms.forEach(pl => ctx.fillRect(pl.x, pl.y, pl.w, pl.h));
+
+    // Wall Spike Warnings
+    warnings.forEach(w => {
+      ctx.strokeStyle = '#ff2222';
+      ctx.lineWidth = 2;
+      let rx = BOX.x, ry = BOX.y, rw = BOX.w, rh = BOX.h;
+      if (w.dir === 'DOWN') { ry = BOX.y + BOX.h - w.depth; rh = w.depth; }
+      if (w.dir === 'UP') { rh = w.depth; }
+      if (w.dir === 'LEFT') { rw = w.depth; }
+      if (w.dir === 'RIGHT') { rx = BOX.x + BOX.w - w.depth; rw = w.depth; }
+      ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
+      ctx.fillStyle = '#ff2222';
+      ctx.font = 'bold 18px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', rx + rw / 2, ry + rh / 2 + 7);
+    });
+
+    // Hazards (Bones & Orbs)
+    hazards.forEach(h => {
+      let col = inv ? '#000000' : '#ffffff';
+      if (h.color === 'CYAN') col = '#00e5ff';
+      else if (h.color === 'ORANGE') col = '#ff8800';
+      else if (h.color === 'GOLD') col = '#ffdd33';
+
+      ctx.fillStyle = col;
+      if (h.type === 'BONE') {
+        ctx.fillRect(h.x, h.y, h.w, h.h);
+        // Bone end caps
+        if (h.h > h.w) {
+          ctx.fillRect(h.x - 2, h.y, h.w + 4, 4);
+          ctx.fillRect(h.x - 2, h.y + h.h - 4, h.w + 4, 4);
+        }
+      } else {
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Lanterntale Dynamic Darkness Overlay (centered on Player's Soul!)
+    if (GAME.darknessAlpha > 0 && !inv) {
+      darkCtx.clearRect(0, 0, W, H);
+      darkCtx.fillStyle = `rgba(0, 0, 0, ${GAME.darknessAlpha})`;
+      darkCtx.fillRect(BOX.x, BOX.y, BOX.w, BOX.h);
+      darkCtx.globalCompositeOperation = 'destination-out';
+      const rad = (GAME.route === 'P' ? 95 : 72) + GAME.lightRadiusBonus;
+      const grad = darkCtx.createRadialGradient(PLAYER.x, PLAYER.y, 14, PLAYER.x, PLAYER.y, rad);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      darkCtx.fillStyle = grad;
+      darkCtx.beginPath();
+      darkCtx.arc(PLAYER.x, PLAYER.y, rad, 0, Math.PI * 2);
+      darkCtx.fill();
+      darkCtx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(darkCanvas, 0, 0);
+    }
+
+    // Player Soul Heart
+    const flashHide = (PLAYER.invuln > 0 && Math.floor(PLAYER.invuln / 4) % 2 === 0);
+    if (!flashHide) {
+      const heartCol = PLAYER.mode === 'BLUE' ? '#0044ff' : '#ff0000';
+      drawHeart(PLAYER.x, PLAYER.y, heartCol, 2);
+    }
+
+    ctx.restore();
+
+    // Lantern Blasters (drawn outside clip so cannons sit around the box!)
+    blasters.forEach(b => {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+
+      // Beam
+      if (b.fired && b.timer < b.delay + b.fireDur) {
+        const shrink = Math.max(0, 1 - (b.timer - b.delay) / b.fireDur);
+        const bw = b.beamW * (0.4 + shrink * 0.8);
+        ctx.fillStyle = inv ? '#000000' : '#ffffff';
+        ctx.fillRect(10, -bw / 2, 700, bw);
+        ctx.fillStyle = '#00e5ff';
+        ctx.fillRect(10, -bw * 0.25, 700, bw * 0.5);
+      }
+
+      // Cannon Skull/Lantern sprite
+      ctx.fillStyle = inv ? '#000000' : '#ffffff';
+      ctx.fillRect(-16, -14, 28, 28);
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillRect(4, -7, 10, 14);
+      ctx.restore();
+    });
+  }
+
+  function renderGameOver() {
+    if (gameOverTimer < 28) {
+      drawHeart(PLAYER.x, PLAYER.y, '#ff0000', 2);
+    } else {
+      ctx.fillStyle = '#ff0000';
+      heartShards.forEach(s => ctx.fillRect(s.x, s.y, 5, 5));
+    }
+
+    if (gameOverTimer > 45) {
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('GAME OVER', W / 2, 175);
+
+      ctx.font = '18px "DotGothic16", monospace';
+      const quote = GAME.route === 'P'
+        ? '「まだ ランタンの火は 消えていない。温もりを 信じるんだ！」'
+        : '「……ほらな。白夜の果てには 何も残らないんだぜ。」';
+      ctx.fillText(quote, W / 2, 240);
+
+      ctx.fillStyle = '#ffff00';
+      ctx.font = '16px "DotGothic16", monospace';
+      ctx.fillText('Z / Enter / R キーで 即リトライ', W / 2, 320);
+
+      ctx.fillStyle = '#888888';
+      ctx.font = '14px "DotGothic16", monospace';
+      const d = GAME.route === 'P' ? GAME.deathsP : GAME.deathsG;
+      ctx.fillText(`現在の死亡回数: ${d}回`, W / 2, 360);
+    }
+  }
+
+  function renderEnding() {
+    if (GAME.route === 'P') {
+      // P-Route: Bridge of Light
+      const grad = ctx.createLinearGradient(0, H, 0, 0);
+      grad.addColorStop(0, '#1a1000');
+      grad.addColorStop(0.5, '#553300');
+      grad.addColorStop(1, '#ffdd66');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px "DotGothic16", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Pルート クリア ― 灯火の継承', W / 2, 130);
+
+      ctx.font = '17px "DotGothic16", monospace';
+      ctx.fillText('地下中のランタンの光が 一つに束なり、', W / 2, 200);
+      ctx.fillText('地上へと続く「光の橋」が 架けられた。', W / 2, 232);
+      ctx.fillText('極夜の地下世界に、ようやく 朝が訪れる。', W / 2, 264);
+
+      ctx.fillStyle = '#ffdd66';
+      ctx.font = '15px "DotGothic16", monospace';
+      ctx.fillText(`クリアタイム: ${GAME.runElapsed.toFixed(1)}秒　｜　死亡回数: ${GAME.deathsP}回`, W / 2, 340);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('Z / Enter で タイトルへ戻る', W / 2, 400);
+    } else {
+      // G-Route: White Night Void
+      ctx.fillStyle = '#f8f8f8';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 26px "DotGothic16", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('Gルート クリア ― 白夜の虚無', W / 2, 130);
+
+      ctx.font = '17px "DotGothic16", monospace';
+      ctx.fillText('すべての魂灯は 砕け散り、', W / 2, 200);
+      ctx.fillText('世界は 色も影も音も存在しない 真っ白な虚無へと変貌した。', W / 2, 232);
+
+      ctx.fillStyle = '#333333';
+      ctx.font = '15px "DotGothic16", monospace';
+      ctx.fillText(`クリアタイム: ${GAME.runElapsed.toFixed(1)}秒　｜　残りHP: ${Math.ceil(PLAYER.hp)}/92　｜　死亡回数: ${GAME.deathsG}回`, W / 2, 330);
+      ctx.fillStyle = '#000000';
+      ctx.fillText('Z / Enter で タイトルへ戻る', W / 2, 400);
+    }
+  }
+
+  // =========================================================================
+  // 11. START GAME LOOP
+  // =========================================================================
+  let lastTime = performance.now();
+  function loop(now) {
+    const rawDt = (now - lastTime) / 1000;
+    lastTime = now;
+    const dt = Math.min(rawDt, 0.05); // Clamp dt for 60Hz/120Hz/144Hz consistency
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  window.onload = () => {
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
