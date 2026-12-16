@@ -783,7 +783,7 @@
   // =========================================================================
   // 4. PIXEL ART & UI RENDERERS
   // =========================================================================
-  function drawHeart(x, y, color = '#ff0000', scale = 2) {
+  function drawHeart(x, y, color = '#ff0000', scale = 2, angle = 0) {
     const pattern = [
       '01100110',
       '11111111',
@@ -793,9 +793,12 @@
       '00111100',
       '00011000'
     ];
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    if (angle !== 0) ctx.rotate(angle);
     ctx.fillStyle = color;
-    const ox = Math.round(x - (8 * scale) / 2);
-    const oy = Math.round(y - (7 * scale) / 2);
+    const ox = Math.round(-(8 * scale) / 2);
+    const oy = Math.round(-(7 * scale) / 2);
     for (let r = 0; r < pattern.length; r++) {
       for (let c = 0; c < 8; c++) {
         if (pattern[r][c] === '1') {
@@ -803,6 +806,7 @@
         }
       }
     }
+    ctx.restore();
   }
 
   function drawAsgoreSprite(cx, cy, t) {
@@ -1506,7 +1510,7 @@
     hazards.push({ type: 'ORB', x, y, vx, vy, r, color, life });
   }
 
-  function spawnBlaster(tx, ty, angle, delay = 36, fireDur = 22, beamW = 30, color = 'WHITE') {
+  function spawnBlaster(tx, ty, angle, delay = 36, fireDur = 22, beamW = 58, color = 'WHITE') {
     AudioEngine.sfx.blasterCharge();
     blasters.push({
       x: tx - Math.cos(angle) * 140,
@@ -1664,16 +1668,16 @@
           spawnBone(BOX.x + BOX.w + 8, BOX.y + topH + gap, 12, BOX.h - topH - gap, -5.6, 0, 'WHITE', 100);
         }
         if (t === 215) {
-          spawnBlaster(BOX.x - 45, BOX.y + 35, 0, 26, 18, 28);
-          spawnBlaster(BOX.x + BOX.w + 45, BOX.y + BOX.h - 35, Math.PI, 26, 18, 28);
+          spawnBlaster(BOX.x - 45, BOX.y + 35, 0, 26, 18, 58);
+          spawnBlaster(BOX.x + BOX.w + 45, BOX.y + BOX.h - 35, Math.PI, 26, 18, 58);
         }
         if (t === 255) {
-          spawnBlaster(BOX.x + 35, BOX.y - 45, Math.PI / 2, 26, 18, 28);
-          spawnBlaster(BOX.x + BOX.w - 35, BOX.y + BOX.h + 45, -Math.PI / 2, 26, 18, 28);
+          spawnBlaster(BOX.x + 35, BOX.y - 45, Math.PI / 2, 26, 18, 58);
+          spawnBlaster(BOX.x + BOX.w - 35, BOX.y + BOX.h + 45, -Math.PI / 2, 26, 18, 58);
         }
         if (t === 295) {
-          spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 28, 22, 34);
-          spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 28, 22, 34);
+          spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 28, 22, 66);
+          spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 28, 22, 66);
         }
       };
     } else if (p === 1) {
@@ -1703,7 +1707,7 @@
         }
         if (t % 68 === 35) {
           const a = Math.atan2(PLAYER.y - (BOX.y - 50), PLAYER.x - (BOX.x + BOX.w / 2));
-          spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 50, a, 28, 18, 26);
+          spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 50, a, 28, 18, 56);
         }
       };
     } else if (p === 3) {
@@ -1731,7 +1735,7 @@
       attackUpdater = (t) => {
         if (t % 55 === 25) {
           const side = Math.random() < 0.5;
-          spawnBlaster(side ? BOX.x - 45 : BOX.x + BOX.w + 45, BOX.y + 30 + Math.random() * 90, side ? 0 : Math.PI, 28, 18, 26);
+          spawnBlaster(side ? BOX.x - 45 : BOX.x + BOX.w + 45, BOX.y + 30 + Math.random() * 90, side ? 0 : Math.PI, 28, 18, 52);
         }
       };
     } else if (p === 5) {
@@ -1766,7 +1770,7 @@
             spawnBone(BOX.x - 10, BOX.y + 20, 14, 50, 5.4, 0, 'WHITE', 90);
             spawnBone(BOX.x + BOX.w + 10, BOX.y + BOX.h - 70, 14, 50, -5.4, 0, 'WHITE', 90);
           } else {
-            spawnBlaster(BOX.x + 30 + Math.random() * 160, BOX.y - 45, Math.PI / 2, 24, 16, 26);
+            spawnBlaster(BOX.x + 30 + Math.random() * 160, BOX.y - 45, Math.PI / 2, 24, 16, 58);
           }
         }
       };
@@ -1781,8 +1785,8 @@
           hazards = [];
           const step = Math.floor(t / 68);
           if (step === 0) {
-            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 22, 16, 30);
-            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 22, 16, 30);
+            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 22, 16, 62);
+            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 22, 16, 62);
           } else if (step === 1) {
             triggerSlam('DOWN', 13);
             spawnWallSpikeWarning('DOWN', 22, 46, 26);
@@ -1795,8 +1799,8 @@
             spawnWallSpikeWarning('UP', 22, 46, 26);
           } else {
             PLAYER.mode = 'RED';
-            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 22, 18, 32);
-            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 22, 18, 32);
+            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 22, 18, 66);
+            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 22, 18, 66);
           }
         }
       };
@@ -1808,11 +1812,11 @@
         if (t % 42 === 10) {
           const cross = ((t - 10) / 42) % 2 === 0;
           if (cross) {
-            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 24, 16, 28);
-            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 24, 16, 28);
+            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 24, 16, 64);
+            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 24, 16, 64);
           } else {
-            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 24, 16, 28);
-            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 24, 16, 28);
+            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 24, 16, 64);
+            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 24, 16, 64);
           }
         }
       };
@@ -1846,44 +1850,118 @@
       };
     } else {
       // 12. FINAL SPECIAL ATTACK (蒼き燐光の終焉)
-      BOX.tx = 220; BOX.ty = 215; BOX.tw = 200; BOX.th = 175;
-      attackDuration = 720;
-      const slamDirs = ['DOWN', 'UP', 'LEFT', 'RIGHT', 'DOWN', 'UP'];
-      attackUpdater = (t) => {
-        // Stage 1: 6 Rapid Wall Slams (t: 10..210)
-        if (t >= 10 && t < 220 && (t - 10) % 34 === 0) {
-          const idx = Math.floor((t - 10) / 34);
-          if (idx < slamDirs.length) {
-            triggerSlam(slamDirs[idx], 14);
-            spawnWallSpikeWarning(slamDirs[idx], 19, 44, 20);
+      // Stage 1: 右側へ落下 → 進行 → 右枠へ衝突 → ジャンプで骨回避
+      // Stage 2: 暗転攻撃を連続で繰り返し
+      // Stage 3: 高密度回転極太ブラスター + 上/右から青・オレンジ骨をランダム射出
+      BOX.tx = 80; BOX.ty = 235; BOX.tw = 180; BOX.th = 155;
+      attackDuration = 860;
+      let lastTick = -1;
+      let rotStep = 0;
+      attackUpdater = (rawT) => {
+        if (rawT <= lastTick) return;
+        for (let t = lastTick + 1; t <= rawT; t++) {
+          // --- Stage 1 (t: 0..265): 右に落ちて進み、枠にぶつかってジャンプで避ける ---
+          if (t === 10) {
+            // 右側へ重力叩きつけ（右向き青ハートで右へ落下開始）
+            triggerSlam('RIGHT', 11);
+          }
+          if (t >= 16 && t <= 84) {
+            // 落下しながら枠が右へ伸びて進んでいく
+            BOX.tw = 180 + Math.round(((t - 16) / 68) * 300);
+          }
+          if (t === 34 || t === 56 || t === 74) {
+            // 右へ進む途中の上下ゲート骨（上下に位置を合わせつつ右へ抜ける）
+            const topH = t === 56 ? 24 : 58;
+            const gap = 54;
+            const spawnX = BOX.x + BOX.w - 8;
+            spawnBone(spawnX, BOX.y, 12, topH, -3.4, 0, 'WHITE', 110);
+            spawnBone(spawnX, BOX.y + topH + gap, 12, BOX.h - topH - gap, -3.4, 0, 'WHITE', 110);
+          }
+          if (t === 86) {
+            // 右の枠へ叩きつけ衝突＆壁トゲ警告（左キーでジャンプ回避！）
+            triggerSlam('RIGHT', 14);
+            spawnWallSpikeWarning('RIGHT', 24, 46, 26);
+          }
+          if (t === 128 || t === 160 || t === 192 || t === 224) {
+            // 右枠に沿って流れてくる骨を連続ジャンプ（←）で飛び越えて避ける
+            const fromTop = ((t - 128) / 32) % 2 === 0;
+            const boneW = 46;
+            const boneH = 14;
+            const bx = BOX.x + BOX.w - boneW;
+            const by = fromTop ? BOX.y - boneH : BOX.y + BOX.h;
+            spawnBone(bx, by, boneW, boneH, 0, fromTop ? 4.8 : -4.8, 'WHITE', 90);
+          }
+          if (t === 236) {
+            spawnWallSpikeWarning('RIGHT', 22, 46, 22);
+          }
+
+          // --- Stage 2 (t: 272..540): 暗転攻撃を5回連続で繰り返す ---
+          if (t === 272 || t === 326 || t === 380 || t === 434 || t === 488) {
+            GAME.blackCutTimer = 8;
+            AudioEngine.sfx.flashCut();
+            hazards = [];
+            warnings = [];
+            BOX.tx = 215; BOX.ty = 215; BOX.tw = 210; BOX.th = 175;
+            const cutIdx = Math.round((t - 272) / 54);
+            if (cutIdx === 0) {
+              triggerSlam('DOWN', 14);
+              spawnWallSpikeWarning('DOWN', 22, 46, 24);
+              spawnBlaster(BOX.tx - 45, BOX.ty + 42, 0, 26, 16, 58);
+            } else if (cutIdx === 1) {
+              PLAYER.mode = 'RED';
+              spawnBlaster(BOX.tx - 40, BOX.ty - 40, Math.PI / 4, 22, 16, 64);
+              spawnBlaster(BOX.tx + BOX.tw + 40, BOX.ty - 40, 3 * Math.PI / 4, 22, 16, 64);
+            } else if (cutIdx === 2) {
+              triggerSlam('LEFT', 14);
+              spawnWallSpikeWarning('LEFT', 22, 46, 24);
+              spawnBone(BOX.tx, BOX.ty - 14, BOX.tw, 14, 0, 5.2, Math.random() < 0.5 ? 'CYAN' : 'ORANGE', 60);
+            } else if (cutIdx === 3) {
+              PLAYER.mode = 'RED';
+              spawnBlaster(BOX.tx + BOX.tw / 2, BOX.ty - 45, Math.PI / 2, 22, 16, 64);
+              spawnBlaster(BOX.tx - 45, BOX.ty + BOX.th / 2, 0, 22, 16, 64);
+              spawnBone(BOX.tx + BOX.tw + 14, BOX.ty, 14, BOX.th, -5.8, 0, 'ORANGE', 60);
+            } else {
+              triggerSlam('UP', 14);
+              spawnWallSpikeWarning('UP', 22, 46, 24);
+              spawnBlaster(BOX.tx + BOX.tw + 45, BOX.ty + BOX.th - 42, Math.PI, 26, 16, 58);
+            }
+          }
+
+          // --- Stage 3 (t: 545..845): 高密度回転極太ブラスター ＋ 上/右から青・オレンジ骨ランダム ---
+          if (t === 545) {
+            GAME.blackCutTimer = 8;
+            AudioEngine.sfx.flashCut();
+            hazards = [];
+            warnings = [];
+            PLAYER.mode = 'RED';
+            BOX.tx = 210; BOX.ty = 205; BOX.tw = 220; BOX.th = 185;
+            GAME.whiteNight = true;
+          }
+          // 高密度回転ブラスター（7フレーム毎に15°ずつ回転、極太beamW=62で端も逃げ場なし）
+          if (t >= 560 && t <= 812 && (t - 560) % 7 === 0) {
+            const ang = rotStep * 0.27;
+            rotStep++;
+            const cx = BOX.x + BOX.w / 2;
+            const cy = BOX.y + BOX.h / 2;
+            const bx = cx + Math.cos(ang) * 155;
+            const by = cy + Math.sin(ang) * 155;
+            spawnBlaster(bx, by, ang + Math.PI, 22, 14, 62);
+          }
+          // 上または右からランダムに青(CYAN)・オレンジ(ORANGE)の骨を射出
+          if (t >= 578 && t <= 806 && (t - 578) % 38 === 0) {
+            const col = Math.random() < 0.5 ? 'CYAN' : 'ORANGE';
+            const fromTop = Math.random() < 0.5;
+            if (fromTop) {
+              spawnBone(BOX.x, BOX.y - 14, BOX.w, 14, 0, 4.4, col, 95);
+            } else {
+              spawnBone(BOX.x + BOX.w + 14, BOX.y, 14, BOX.h, -4.4, 0, col, 95);
+            }
+          }
+          if (t === 835) {
+            GAME.whiteNight = false;
           }
         }
-        // Stage 2: Super-fast sine-wave bone corridor (t: 230..410)
-        if (t === 225) {
-          PLAYER.mode = 'RED';
-          BOX.tx = 130; BOX.ty = 240; BOX.tw = 380; BOX.th = 150;
-        }
-        if (t >= 240 && t <= 410 && t % 8 === 0) {
-          const topH = 38 + Math.sin(t * 0.16) * 32;
-          spawnBone(BOX.x + BOX.w + 8, BOX.y, 12, topH, -6.5, 0, 'WHITE', 95);
-          spawnBone(BOX.x + BOX.w + 8, BOX.y + topH + 46, 12, BOX.h - topH - 46, -6.5, 0, 'WHITE', 95);
-        }
-        // Stage 3: 360-degree Rotating Ring of Lantern Blasters (t: 440..670)
-        if (t === 435) {
-          BOX.tx = 220; BOX.ty = 210; BOX.tw = 200; BOX.th = 180;
-          GAME.whiteNight = true;
-        }
-        if (t >= 455 && t <= 665 && t % 12 === 0) {
-          const ang = (t - 455) * 0.14;
-          const cx = BOX.x + BOX.w / 2;
-          const cy = BOX.y + BOX.h / 2;
-          const bx = cx + Math.cos(ang) * 145;
-          const by = cy + Math.sin(ang) * 145;
-          spawnBlaster(bx, by, ang + Math.PI, 20, 14, 26);
-        }
-        if (t === 680) {
-          GAME.whiteNight = false;
-        }
+        lastTick = rawT;
       };
     }
   }
@@ -2134,8 +2212,31 @@
       const acts = GAME.route === 'P'
         ? ['しらべる', '光を強める', '火を分け合う', '光を絞る']
         : ['しらべる', '光を強める'];
-      if (justPressed.left || justPressed.right) { MENU.listIndex = (MENU.listIndex + 1) % acts.length; AudioEngine.sfx.move(); }
-      if (justPressed.up || justPressed.down) { MENU.listIndex = (MENU.listIndex + 2) % acts.length; AudioEngine.sfx.move(); }
+      const len = acts.length;
+      const prevIdx = MENU.listIndex;
+      const col = MENU.listIndex % 2;
+      const totalRows = Math.ceil(len / 2);
+      if (justPressed.left) {
+        if (col === 1) MENU.listIndex -= 1;
+        else if (MENU.listIndex + 1 < len) MENU.listIndex += 1;
+      }
+      if (justPressed.right) {
+        if (col === 0 && MENU.listIndex + 1 < len) MENU.listIndex += 1;
+        else if (col === 1) MENU.listIndex -= 1;
+      }
+      if (justPressed.up) {
+        if (MENU.listIndex - 2 >= 0) MENU.listIndex -= 2;
+        else {
+          let last = (totalRows - 1) * 2 + col;
+          if (last >= len) last -= 2;
+          if (last >= 0) MENU.listIndex = last;
+        }
+      }
+      if (justPressed.down) {
+        if (MENU.listIndex + 2 < len) MENU.listIndex += 2;
+        else if (col < len) MENU.listIndex = col;
+      }
+      if (MENU.listIndex !== prevIdx) AudioEngine.sfx.move();
       if (justPressed.cancel) { AudioEngine.sfx.cancel(); MENU.substate = 'MAIN'; }
       if (justPressed.confirm) {
         AudioEngine.sfx.select();
@@ -2175,8 +2276,31 @@
       }
     } else if (MENU.substate === 'ITEM_LIST') {
       const len = PLAYER.items.length;
-      if (justPressed.up || justPressed.down) { MENU.listIndex = (MENU.listIndex + 2) % len; AudioEngine.sfx.move(); }
-      if (justPressed.left || justPressed.right) { MENU.listIndex = (MENU.listIndex + 1) % len; AudioEngine.sfx.move(); }
+      if (MENU.listIndex >= len) MENU.listIndex = Math.max(0, len - 1);
+      const prevIdx = MENU.listIndex;
+      const col = MENU.listIndex % 2;
+      const totalRows = Math.ceil(len / 2);
+      if (justPressed.left) {
+        if (col === 1) MENU.listIndex -= 1;
+        else if (MENU.listIndex + 1 < len) MENU.listIndex += 1;
+      }
+      if (justPressed.right) {
+        if (col === 0 && MENU.listIndex + 1 < len) MENU.listIndex += 1;
+        else if (col === 1) MENU.listIndex -= 1;
+      }
+      if (justPressed.up) {
+        if (MENU.listIndex - 2 >= 0) MENU.listIndex -= 2;
+        else {
+          let last = (totalRows - 1) * 2 + col;
+          if (last >= len) last -= 2;
+          if (last >= 0) MENU.listIndex = last;
+        }
+      }
+      if (justPressed.down) {
+        if (MENU.listIndex + 2 < len) MENU.listIndex += 2;
+        else if (col < len) MENU.listIndex = col;
+      }
+      if (MENU.listIndex !== prevIdx) AudioEngine.sfx.move();
       if (justPressed.cancel) { AudioEngine.sfx.cancel(); MENU.substate = 'MAIN'; }
       if (justPressed.confirm) {
         const item = PLAYER.items.splice(MENU.listIndex, 1)[0];
@@ -2469,13 +2593,15 @@
         AudioEngine.sfx.blasterFire();
       }
 
-      // Beam collision
+      // Beam collision (matches thick rendered beam)
       if (b.fired && b.timer < b.delay + b.fireDur) {
+        const shrink = Math.max(0, 1 - (b.timer - b.delay) / b.fireDur);
+        const bw = b.beamW * (0.55 + shrink * 0.65);
         const dx = PLAYER.x - b.x;
         const dy = PLAYER.y - b.y;
         const along = dx * Math.cos(b.angle) + dy * Math.sin(b.angle);
         const perp = Math.abs(-dx * Math.sin(b.angle) + dy * Math.cos(b.angle));
-        if (along > 0 && perp < b.beamW * 0.42 + hb) {
+        if (along > 0 && perp < bw * 0.46 + hb) {
           damagePlayer(4);
         }
       }
@@ -2788,11 +2914,17 @@
       ctx.drawImage(darkCanvas, 0, 0);
     }
 
-    // Player Soul Heart
+    // Player Soul Heart (rotates with gravity direction in BLUE mode)
     const flashHide = (PLAYER.invuln > 0 && Math.floor(PLAYER.invuln / 4) % 2 === 0);
     if (!flashHide) {
       const heartCol = PLAYER.mode === 'BLUE' ? '#0044ff' : '#ff0000';
-      drawHeart(PLAYER.x, PLAYER.y, heartCol, 2);
+      let heartAngle = 0;
+      if (PLAYER.mode === 'BLUE') {
+        if (PLAYER.gravDir === 'UP') heartAngle = Math.PI;
+        else if (PLAYER.gravDir === 'LEFT') heartAngle = Math.PI / 2;
+        else if (PLAYER.gravDir === 'RIGHT') heartAngle = -Math.PI / 2;
+      }
+      drawHeart(PLAYER.x, PLAYER.y, heartCol, 2, heartAngle);
     }
 
     ctx.restore();
@@ -2803,17 +2935,27 @@
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
 
-      // Beam
+      // Telegraph line while charging
+      if (!b.fired) {
+        const chargeRatio = Math.min(1, b.timer / Math.max(1, b.delay));
+        ctx.fillStyle = inv ? `rgba(0, 0, 0, ${0.08 + chargeRatio * 0.14})` : `rgba(0, 229, 255, ${0.08 + chargeRatio * 0.18})`;
+        const warnW = b.beamW * 0.85;
+        ctx.fillRect(10, -warnW / 2, 700, warnW);
+      }
+
+      // Thick Beam
       if (b.fired && b.timer < b.delay + b.fireDur) {
         const shrink = Math.max(0, 1 - (b.timer - b.delay) / b.fireDur);
-        const bw = b.beamW * (0.4 + shrink * 0.8);
+        const bw = b.beamW * (0.55 + shrink * 0.65);
         ctx.fillStyle = inv ? '#000000' : '#ffffff';
         ctx.fillRect(10, -bw / 2, 700, bw);
         ctx.fillStyle = '#00e5ff';
-        ctx.fillRect(10, -bw * 0.25, 700, bw * 0.5);
+        ctx.fillRect(10, -bw * 0.28, 700, bw * 0.56);
       }
 
-      // Cannon Skull/Lantern sprite
+      // Cannon Skull/Lantern sprite (scales proportionally with thick beam)
+      const headS = Math.max(1, b.beamW / 38);
+      ctx.scale(headS, headS);
       ctx.fillStyle = inv ? '#000000' : '#ffffff';
       ctx.fillRect(-16, -14, 28, 28);
       ctx.fillStyle = '#00e5ff';
