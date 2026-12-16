@@ -23,6 +23,7 @@
     color: #ffffff;
     font-family: 'DotGothic16', monospace;
     overflow: hidden;
+    touch-action: none;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -54,96 +55,101 @@
     text-align: center;
     padding: 0 10px;
   }
-  /* On-Screen Touch Overlay (Auto-revealed on tap) */
-  #touch-controls {
+  /* Auto-appearing On-Screen Floating Virtual Stick & Action Overlay */
+  #touch-overlay {
     display: none;
     position: fixed;
     inset: 0;
     pointer-events: none;
     z-index: 40;
   }
-  #touch-controls.visible {
+  #touch-overlay.active {
     display: block;
   }
-  #vstick-zone {
+  #vstick-base {
     position: fixed;
-    left: max(14px, env(safe-area-inset-left));
-    bottom: max(14px, env(safe-area-inset-bottom));
-    width: 112px;
-    height: 112px;
+    width: 108px;
+    height: 108px;
+    margin-left: -54px;
+    margin-top: -54px;
     border-radius: 50%;
-    background: rgba(16, 16, 16, 0.45);
-    border: 2px solid rgba(255, 127, 39, 0.65);
-    box-shadow: 0 0 12px rgba(0, 0, 0, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: auto;
-    touch-action: none;
+    border: 2px solid rgba(255, 127, 39, 0.6);
+    background: radial-gradient(circle, rgba(255, 127, 39, 0.08) 0%, rgba(10, 10, 10, 0.35) 100%);
+    box-shadow: 0 0 12px rgba(255, 127, 39, 0.2);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.1s ease;
   }
-  #vstick-zone.active {
-    border-color: rgba(255, 255, 0, 0.85);
-    background: rgba(24, 24, 24, 0.6);
+  #vstick-base.visible {
+    opacity: 1;
   }
-  #vstick-zone::before {
+  #vstick-base::before,
+  #vstick-base::after {
     content: '';
     position: absolute;
-    inset: 10px;
-    border-radius: 50%;
-    border: 1px dashed rgba(255, 127, 39, 0.35);
-    pointer-events: none;
+    background: rgba(255, 127, 39, 0.25);
+  }
+  #vstick-base::before {
+    left: 50%;
+    top: 12px;
+    bottom: 12px;
+    width: 1px;
+    transform: translateX(-0.5px);
+  }
+  #vstick-base::after {
+    top: 50%;
+    left: 12px;
+    right: 12px;
+    height: 1px;
+    transform: translateY(-0.5px);
   }
   #vstick-knob {
-    width: 44px;
-    height: 44px;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 42px;
+    height: 42px;
+    margin-left: -21px;
+    margin-top: -21px;
     border-radius: 50%;
-    background: rgba(255, 127, 39, 0.55);
-    border: 2px solid rgba(255, 210, 120, 0.85);
-    pointer-events: none;
-    transition: background-color 0.08s, border-color 0.08s;
+    border: 2px solid rgba(255, 255, 0, 0.85);
+    background: rgba(255, 127, 39, 0.45);
+    box-shadow: 0 0 8px rgba(255, 255, 0, 0.3);
   }
-  #vstick-zone.active #vstick-knob {
-    background: rgba(255, 255, 0, 0.6);
-    border-color: #ffff00;
-  }
-  .action-pads {
+  #vbtn-group {
     position: fixed;
-    right: max(14px, env(safe-area-inset-right));
-    bottom: max(14px, env(safe-area-inset-bottom));
+    right: 14px;
+    bottom: 14px;
     display: flex;
     gap: 12px;
-    align-items: flex-end;
-    pointer-events: none;
+    align-items: center;
+    pointer-events: auto;
+    z-index: 45;
   }
-  .t-btn {
-    background: rgba(16, 16, 16, 0.52);
-    border: 2px solid rgba(255, 127, 39, 0.75);
-    color: rgba(255, 150, 65, 0.92);
-    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+  .v-action-btn {
+    width: 56px;
+    height: 56px;
     border-radius: 50%;
+    background: rgba(15, 15, 15, 0.48);
+    border: 2px solid rgba(255, 127, 39, 0.7);
+    color: rgba(255, 127, 39, 0.9);
+    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    font-size: 16px;
     display: flex;
     align-items: center;
     justify-content: center;
-    pointer-events: auto;
     touch-action: none;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
   }
-  .t-btn:active, .t-btn.pressed {
-    background: rgba(255, 255, 0, 0.35);
+  .v-action-btn.pressed {
+    background: rgba(255, 255, 0, 0.3);
     border-color: #ffff00;
     color: #ffff00;
   }
-  .t-action {
-    width: 56px;
-    height: 56px;
-    font-size: 16px;
-  }
-  .t-action[data-key="KeyZ"] {
-    margin-bottom: 18px;
-  }
   @media (max-width: 700px) {
     #controls-hint { display: none; }
-    #game-wrapper { max-height: 100vh; }
+    #game-wrapper { max-height: 100vh; max-width: 100vw; }
   }
 </style>
 </head>
@@ -159,14 +165,14 @@
   移動: 矢印キー / WASD　｜　決定: Z / Enter　｜　キャンセル: X / Shift　｜　リトライ: R
 </div>
 
-<!-- Auto-Revealed On-Screen Virtual Stick & X/Z Buttons -->
-<div id="touch-controls">
-  <div id="vstick-zone" aria-label="8方向仮想スティック">
+<!-- Auto-Appearing On-Screen Virtual Stick & X/Z Overlay -->
+<div id="touch-overlay">
+  <div id="vstick-base">
     <div id="vstick-knob"></div>
   </div>
-  <div class="action-pads">
-    <button class="t-btn t-action" data-key="KeyX">X</button>
-    <button class="t-btn t-action" data-key="KeyZ">Z</button>
+  <div id="vbtn-group">
+    <button id="vbtn-x" class="v-action-btn" data-key="KeyX">X</button>
+    <button id="vbtn-z" class="v-action-btn" data-key="KeyZ">Z</button>
   </div>
 </div>
 
@@ -203,17 +209,20 @@
     KeyR: 'retry'
   };
 
+  let debugSeqBuffer = '';
+
   function setInput(code, isDown) {
     const action = keyMap[code];
     if (!action) return;
     if (isDown && !keys[action]) {
       justPressed[action] = true;
       if (action === 'cancel' || action === 'confirm') {
-        const ch = action === 'cancel' ? 'X' : 'Z';
-        GAME.debugCodeBuffer = (GAME.debugCodeBuffer + ch).slice(-8);
-        if (GAME.debugCodeBuffer === 'XXZXXXZZ') {
+        debugSeqBuffer = (debugSeqBuffer + (action === 'cancel' ? 'X' : 'Z')).slice(-8);
+        if (debugSeqBuffer === 'XXZXXXZZ') {
+          debugSeqBuffer = '';
           GAME.debugMode = !GAME.debugMode;
-          GAME.debugCodeBuffer = '';
+          GAME.shakeTimer = 6;
+          GAME.shakeMag = 3;
           AudioEngine.sfx.lanternChime();
         }
       }
@@ -222,9 +231,9 @@
   }
 
   window.addEventListener('keydown', (e) => {
+    AudioEngine.ensurePlaying();
     if (keyMap[e.code]) {
       e.preventDefault();
-      AudioEngine.init();
       setInput(e.code, true);
     }
   });
@@ -236,215 +245,247 @@
     }
   });
 
-  // Touch Controls setup (auto-revealed on first tap, 8-way virtual stick + X/Z)
-  const touchDiv = document.getElementById('touch-controls');
-  const stickZone = document.getElementById('vstick-zone');
-  const stickKnob = document.getElementById('vstick-knob');
+  window.addEventListener('mousedown', () => {
+    AudioEngine.ensurePlaying();
+  });
 
-  function revealTouchControls() {
-    if (!touchDiv.classList.contains('visible')) {
-      touchDiv.classList.add('visible');
+  // Auto-Appearing Floating 8-Way Virtual Stick & On-Screen X/Z Touch Controls
+  const touchOverlay = document.getElementById('touch-overlay');
+  const vstickBase = document.getElementById('vstick-base');
+  const vstickKnob = document.getElementById('vstick-knob');
+  const vActionBtns = document.querySelectorAll('.v-action-btn');
+
+  let touchModeActive = false;
+  let stickTouchId = null;
+  let stickOriginX = 0;
+  let stickOriginY = 0;
+  const STICK_DEADZONE = 12;
+  const STICK_MAX_R = 40;
+  const stickDirState = { up: false, down: false, left: false, right: false };
+
+  function activateTouchOverlay() {
+    if (!touchModeActive) {
+      touchModeActive = true;
+      touchOverlay.classList.add('active');
     }
   }
 
-  window.addEventListener('touchstart', () => {
-    AudioEngine.init();
-    revealTouchControls();
-  }, { passive: true });
-
-  window.addEventListener('pointerdown', (e) => {
-    AudioEngine.init();
-    if (e.pointerType === 'touch') revealTouchControls();
-  }, { passive: true });
-
-  let stickTouchId = null;
-  let stickDirs = { up: false, down: false, left: false, right: false };
-
-  function applyStickDirs(next) {
-    const dirMap = {
-      up: 'ArrowUp',
-      down: 'ArrowDown',
-      left: 'ArrowLeft',
-      right: 'ArrowRight'
-    };
-    for (const d in dirMap) {
-      if (stickDirs[d] !== next[d]) {
-        stickDirs[d] = next[d];
-        setInput(dirMap[d], next[d]);
+  function applyStickDirs(nUp, nDown, nLeft, nRight) {
+    const next = { up: nUp, down: nDown, left: nLeft, right: nRight };
+    const codeFor = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+    for (const dir of ['up', 'down', 'left', 'right']) {
+      if (stickDirState[dir] !== next[dir]) {
+        stickDirState[dir] = next[dir];
+        setInput(codeFor[dir], next[dir]);
       }
     }
   }
 
-  function updateStickFromPoint(clientX, clientY) {
-    const rect = stickZone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = clientX - cx;
-    const dy = clientY - cy;
+  function updateVirtualStick(clientX, clientY) {
+    const dx = clientX - stickOriginX;
+    const dy = clientY - stickOriginY;
     const dist = Math.hypot(dx, dy);
-    const deadZone = 12;
-    const maxR = 32;
-    const next = { up: false, down: false, left: false, right: false };
-    let kx = 0;
-    let ky = 0;
-
-    if (dist >= deadZone) {
-      const angle = Math.atan2(dy, dx);
-      const oct = Math.round(angle / (Math.PI / 4));
-      const snappedAngle = oct * (Math.PI / 4);
-      const mag = Math.min(maxR, dist);
-      kx = Math.cos(snappedAngle) * mag;
-      ky = Math.sin(snappedAngle) * mag;
-      const normOct = ((oct % 8) + 8) % 8; // 0:R, 1:DR, 2:D, 3:DL, 4:L, 5:UL, 6:U, 7:UR
-      if (normOct === 0 || normOct === 1 || normOct === 7) next.right = true;
-      if (normOct === 3 || normOct === 4 || normOct === 5) next.left = true;
-      if (normOct === 1 || normOct === 2 || normOct === 3) next.down = true;
-      if (normOct === 5 || normOct === 6 || normOct === 7) next.up = true;
+    if (dist < STICK_DEADZONE) {
+      vstickKnob.style.transform = 'translate(0px, 0px)';
+      applyStickDirs(false, false, false, false);
+      return;
     }
+    // Snap strictly to 8 directions (45-degree sectors)
+    const angle = Math.atan2(dy, dx);
+    const sector = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+    const snappedAngle = sector * (Math.PI / 4);
+    const clampedR = Math.min(dist, STICK_MAX_R);
+    const kx = Math.cos(snappedAngle) * clampedR;
+    const ky = Math.sin(snappedAngle) * clampedR;
+    vstickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
 
-    stickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
-    stickZone.classList.toggle('active', dist >= deadZone);
-    applyStickDirs(next);
+    const nRight = (sector === 0 || sector === 1 || sector === 7);
+    const nDown  = (sector === 1 || sector === 2 || sector === 3);
+    const nLeft  = (sector === 3 || sector === 4 || sector === 5);
+    const nUp    = (sector === 5 || sector === 6 || sector === 7);
+    applyStickDirs(nUp, nDown, nLeft, nRight);
   }
 
-  function resetStick() {
+  function releaseVirtualStick() {
     stickTouchId = null;
-    stickKnob.style.transform = 'translate(0px, 0px)';
-    stickZone.classList.remove('active');
-    applyStickDirs({ up: false, down: false, left: false, right: false });
+    vstickBase.classList.remove('visible');
+    vstickKnob.style.transform = 'translate(0px, 0px)';
+    applyStickDirs(false, false, false, false);
   }
 
-  stickZone.addEventListener('touchstart', (e) => {
+  // On-screen X / Z buttons (multi-touch safe)
+  const btnTouchMap = new Map();
+  vActionBtns.forEach(btn => {
+    const code = btn.dataset.key;
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      activateTouchOverlay();
+      AudioEngine.ensurePlaying();
+      for (const t of e.changedTouches) {
+        btnTouchMap.set(t.identifier, btn);
+      }
+      btn.classList.add('pressed');
+      setInput(code, true);
+    }, { passive: false });
+
+    const endBtn = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        btnTouchMap.delete(t.identifier);
+      }
+      let stillHeld = false;
+      for (const b of btnTouchMap.values()) {
+        if (b === btn) { stillHeld = true; break; }
+      }
+      if (!stillHeld) {
+        btn.classList.remove('pressed');
+        setInput(code, false);
+      }
+    };
+    btn.addEventListener('touchend', endBtn, { passive: false });
+    btn.addEventListener('touchcancel', endBtn, { passive: false });
+  });
+
+  // Floating stick capture anywhere else on screen
+  window.addEventListener('touchstart', (e) => {
+    if (e.target && e.target.closest && e.target.closest('#vbtn-group')) return;
     e.preventDefault();
-    AudioEngine.init();
+    activateTouchOverlay();
+    AudioEngine.ensurePlaying();
     if (stickTouchId === null && e.changedTouches.length > 0) {
       const t = e.changedTouches[0];
       stickTouchId = t.identifier;
-      updateStickFromPoint(t.clientX, t.clientY);
+      stickOriginX = t.clientX;
+      stickOriginY = t.clientY;
+      vstickBase.style.left = `${stickOriginX}px`;
+      vstickBase.style.top = `${stickOriginY}px`;
+      vstickKnob.style.transform = 'translate(0px, 0px)';
+      vstickBase.classList.add('visible');
     }
   }, { passive: false });
 
-  stickZone.addEventListener('touchmove', (e) => {
-    e.preventDefault();
+  window.addEventListener('touchmove', (e) => {
     if (stickTouchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const t = e.changedTouches[i];
+    for (const t of e.changedTouches) {
       if (t.identifier === stickTouchId) {
-        updateStickFromPoint(t.clientX, t.clientY);
+        e.preventDefault();
+        updateVirtualStick(t.clientX, t.clientY);
         break;
       }
     }
   }, { passive: false });
 
-  const endStickTouch = (e) => {
+  const handleStickEnd = (e) => {
     if (stickTouchId === null) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      if (e.changedTouches[i].identifier === stickTouchId) {
-        e.preventDefault();
-        resetStick();
+    for (const t of e.changedTouches) {
+      if (t.identifier === stickTouchId) {
+        releaseVirtualStick();
         break;
       }
     }
   };
-  stickZone.addEventListener('touchend', endStickTouch, { passive: false });
-  stickZone.addEventListener('touchcancel', endStickTouch, { passive: false });
-
-  document.querySelectorAll('.t-btn').forEach(btn => {
-    const code = btn.dataset.key;
-    let activeTouchId = null;
-    const press = (e) => {
-      e.preventDefault();
-      AudioEngine.init();
-      if (e.changedTouches && e.changedTouches.length > 0) {
-        if (activeTouchId !== null) return;
-        activeTouchId = e.changedTouches[0].identifier;
-      }
-      btn.classList.add('pressed');
-      setInput(code, true);
-    };
-    const release = (e) => {
-      if (e.changedTouches && activeTouchId !== null) {
-        let matched = false;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === activeTouchId) {
-            matched = true;
-            break;
-          }
-        }
-        if (!matched) return;
-        activeTouchId = null;
-      }
-      e.preventDefault();
-      btn.classList.remove('pressed');
-      setInput(code, false);
-    };
-    btn.addEventListener('touchstart', press, { passive: false });
-    btn.addEventListener('touchend', release, { passive: false });
-    btn.addEventListener('touchcancel', release, { passive: false });
-    btn.addEventListener('mousedown', press);
-    btn.addEventListener('mouseup', release);
-    btn.addEventListener('mouseleave', release);
-  });
+  window.addEventListener('touchend', handleStickEnd, { passive: false });
+  window.addEventListener('touchcancel', handleStickEnd, { passive: false });
 
   // =========================================================================
   // 2. WEB AUDIO API CHIPTUNE BGM & SFX ENGINE
   // =========================================================================
   const AudioEngine = {
     ctx: null,
+    muted: false,
     bgmTimer: null,
-    resumeTimer: null,
     currentTrack: null,
+    pausedTrack: null,
+    bgResumeTimer: null,
+    isBackgrounded: false,
     stepIndex: 0,
 
-    init() {
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) this.ctx = new AC();
-      }
-      const ensureBGM = () => {
-        if (this.resumeTimer || document.hidden) return;
-        const track = this.currentTrack || (GAME.state === 'TITLE' ? 'title' : null);
-        if (track && !this.bgmTimer) {
-          this.currentTrack = null;
-          this.playBGM(track);
+    createContext() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.ctx.onstatechange = () => {
+        if (this.ctx && this.ctx.state === 'interrupted') {
+          this.pauseForBackground();
         }
       };
-      if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().then(ensureBGM).catch(() => {});
-      } else {
-        ensureBGM();
+    },
+
+    init() {
+      if (!this.ctx || this.ctx.state === 'closed') {
+        this.createContext();
+      }
+      if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+
+    ensurePlaying() {
+      this.init();
+      if (!this.bgResumeTimer && !document.hidden) {
+        const track = this.currentTrack || this.pausedTrack || (GAME.state === 'TITLE' ? 'title' : null);
+        if (track && !this.bgmTimer) {
+          this.pausedTrack = null;
+          this.currentTrack = null;
+          this.playBGM(track, false);
+        }
       }
     },
 
     pauseForBackground() {
-      if (this.resumeTimer) {
-        clearTimeout(this.resumeTimer);
-        this.resumeTimer = null;
+      if (this.bgResumeTimer) {
+        clearTimeout(this.bgResumeTimer);
+        this.bgResumeTimer = null;
       }
+      if (this.currentTrack) {
+        this.pausedTrack = this.currentTrack;
+      }
+      this.isBackgrounded = true;
       this.stopBGM(false);
       if (this.ctx && this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
       }
     },
 
-    resumeAfterReturn() {
-      if (this.resumeTimer) {
-        clearTimeout(this.resumeTimer);
-        this.resumeTimer = null;
+    resumeFromBackground() {
+      if (document.hidden) return;
+      const trackToResume = this.pausedTrack || this.currentTrack;
+      if (!this.isBackgrounded && this.ctx && this.ctx.state === 'running' && (!trackToResume || this.bgmTimer)) {
+        return;
       }
+      if (this.bgResumeTimer) {
+        clearTimeout(this.bgResumeTimer);
+        this.bgResumeTimer = null;
+      }
+      // Pause audio cleanly for ~0.1s before restarting to ensure reliable mobile/browser recovery
       this.stopBGM(false);
       if (this.ctx && this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
       }
-      this.resumeTimer = setTimeout(() => {
-        this.resumeTimer = null;
+      this.bgResumeTimer = setTimeout(() => {
+        this.bgResumeTimer = null;
         if (document.hidden) return;
-        this.init();
+        this.isBackgrounded = false;
+        if (!this.ctx || this.ctx.state === 'closed' || this.ctx.state === 'interrupted') {
+          try { if (this.ctx && this.ctx.state !== 'closed') this.ctx.close(); } catch (_) {}
+          this.createContext();
+        }
+        if (this.ctx && this.ctx.state !== 'running') {
+          this.ctx.resume().catch(() => {});
+        }
+        const track = this.pausedTrack || this.currentTrack;
+        this.pausedTrack = null;
+        if (track) {
+          this.currentTrack = null;
+          this.playBGM(track, false);
+        }
       }, 100);
     },
 
     playTone(freq, type, duration, vol = 0.12, slideTo = null) {
-      if (!this.ctx || this.ctx.state !== 'running') return;
+      if (this.muted || !this.ctx) return;
       try {
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
@@ -464,7 +505,7 @@
     },
 
     playNoise(duration, vol = 0.12) {
-      if (!this.ctx || this.ctx.state !== 'running') return;
+      if (this.muted || !this.ctx) return;
       try {
         const bufferSize = Math.floor(this.ctx.sampleRate * duration);
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -517,11 +558,12 @@
       if (clearTrack) this.currentTrack = null;
     },
 
-    playBGM(track) {
+    playBGM(track, resetStep = true) {
       if (this.currentTrack === track && this.bgmTimer) return;
       this.stopBGM(false);
       this.currentTrack = track;
-      this.stepIndex = 0;
+      this.pausedTrack = null;
+      if (resetStep) this.stepIndex = 0;
 
       // Note frequencies helper
       const N = {
@@ -534,7 +576,7 @@
       if (track === 'title') {
         const seq = [N.D4, N.A4, N.F4, N.E4, N.D4, N.A4, N.C5, N.A4, N.Bb3, N.F4, N.D4, N.C4, N.A3, N.E4, N.Cs4, N.A3];
         this.bgmTimer = setInterval(() => {
-          if (document.hidden) return;
+          if (this.muted) return;
           const f = seq[this.stepIndex % seq.length];
           if (f) this.playTone(f, 'triangle', 0.35, 0.06);
           this.stepIndex++;
@@ -554,7 +596,7 @@
           N.A3, N._, N._, N.A3, N._, N._, N.D3, N._, N._, N.D3, N._, N._
         ];
         this.bgmTimer = setInterval(() => {
-          if (document.hidden) return;
+          if (this.muted) return;
           const i = this.stepIndex % lead.length;
           if (lead[i]) this.playTone(lead[i], 'square', 0.18, 0.055);
           if (bass[i]) this.playTone(bass[i], 'triangle', 0.35, 0.08);
@@ -575,7 +617,7 @@
           N.Bb3, N._, N.Bb3, N._, N.Bb3, N._, N.F3, N._, N.A3, N._, N.A3, N._, N.C4, N._, N.Cs4, N._
         ];
         this.bgmTimer = setInterval(() => {
-          if (document.hidden) return;
+          if (this.muted) return;
           const i = this.stepIndex % lead.length;
           if (lead[i]) this.playTone(lead[i], 'square', 0.085, 0.065);
           if (bass[i]) this.playTone(bass[i], 'sawtooth', 0.09, 0.05);
@@ -587,21 +629,22 @@
     }
   };
 
-  // Ensure audio stops cleanly when hidden and restarts after 100ms on return
+  // Background / Foreground Audio Recovery (pause 0.1s then resume reliably)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       AudioEngine.pauseForBackground();
     } else {
-      AudioEngine.resumeAfterReturn();
+      AudioEngine.resumeFromBackground();
     }
   });
-  window.addEventListener('pagehide', () => AudioEngine.pauseForBackground());
-  window.addEventListener('blur', () => AudioEngine.pauseForBackground());
+  window.addEventListener('pagehide', () => {
+    AudioEngine.pauseForBackground();
+  });
   window.addEventListener('pageshow', () => {
-    if (!document.hidden) AudioEngine.resumeAfterReturn();
+    AudioEngine.resumeFromBackground();
   });
   window.addEventListener('focus', () => {
-    if (!document.hidden) AudioEngine.resumeAfterReturn();
+    AudioEngine.resumeFromBackground();
   });
 
   // =========================================================================
@@ -625,8 +668,7 @@
     darknessAlpha: 0,
     lightRadiusBonus: 0,
     debugMode: false,
-    debugDeaths: 0,
-    debugCodeBuffer: ''
+    debugDeaths: 0
   };
 
   const PLAYER = {
@@ -645,6 +687,7 @@
     gravDir: 'DOWN', // 'DOWN', 'UP', 'LEFT', 'RIGHT'
     onGround: false,
     invuln: 0,
+    debugGrace: 0,
     movedThisFrame: false,
     items: [],
     damageReduceNext: 0,
@@ -734,385 +777,393 @@
   }
 
   function drawAsgoreSprite(cx, cy, t) {
-    // Lanterntale Original: The Ashen Sovereign of Six Soul-Lanterns
-    const bob = Math.sin(t * 2.0) * 3;
-    const warmRatio = BOSS.warmth / 100;
+    // Original Lanterntale Design: The Ashen King (Candelabra Crown, 6 Orbiting Soul-Phials, Censer-Halberd & Cathedral Lantern)
+    const bob = Math.sin(t * 2.1) * 3;
+    const warmRatio = Math.min(1, BOSS.warmth / 100);
     const x = Math.round(cx + (BOSS.hitShake > 0 ? (Math.random() - 0.5) * 10 : 0));
     const y = Math.round(cy + bob);
-    const emberCol = warmRatio >= 0.85 ? '#ffe66d' : (warmRatio >= 0.4 ? '#ff9933' : '#88aacc');
+    const emberCol = warmRatio > 0.65 ? '#ffdd44' : (warmRatio > 0.25 ? '#ff8822' : '#7799bb');
 
     ctx.save();
 
-    // 1. Halo of 6 Floating Human Soul-Lantern Vessels behind Asgore
-    const soulCols = ['#00e5ff', '#ff8822', '#3366ff', '#cc44ff', '#33dd66', '#ffee33'];
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI + ((i + 0.5) / 6) * Math.PI;
-      const orbitX = Math.round(x + Math.cos(a) * 86);
-      const orbitY = Math.round(y - 6 + Math.sin(a) * 58 + Math.sin(t * 2.8 + i * 1.1) * 4);
-      const glowR = 14 + warmRatio * 10;
-      const g = ctx.createRadialGradient(orbitX, orbitY, 2, orbitX, orbitY, glowR);
-      g.addColorStop(0, soulCols[i]);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = 0.28 + warmRatio * 0.35;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(orbitX, orbitY, glowR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      // Glass vessel frame
-      ctx.fillStyle = '#bbbbbb';
-      ctx.fillRect(orbitX - 5, orbitY - 8, 10, 2);
-      ctx.fillRect(orbitX - 5, orbitY + 6, 10, 2);
-      ctx.fillRect(orbitX - 5, orbitY - 6, 2, 12);
-      ctx.fillRect(orbitX + 3, orbitY - 6, 2, 12);
-      ctx.fillStyle = soulCols[i];
-      ctx.fillRect(orbitX - 2, orbitY - 3, 4, 7);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(orbitX - 1, orbitY - 1, 2, 3);
-    }
-
-    // 2. Warmth Aura & Drifting Ash Sparks
-    const auraR = 78 + warmRatio * 52;
-    const aura = ctx.createRadialGradient(x, y - 6, 10, x, y - 6, auraR);
-    aura.addColorStop(0, warmRatio > 0.35
-      ? `rgba(255, 195, 70, ${0.14 + warmRatio * 0.28})`
-      : 'rgba(130, 155, 190, 0.14)');
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
+    // Expanding solar/ember aura behind the Ashen King
+    const auraR = 78 + warmRatio * 55;
+    const grad = ctx.createRadialGradient(x, y - 8, 8, x, y - 8, auraR);
+    grad.addColorStop(0, warmRatio > 0.2 ? `rgba(255, 195, 65, ${0.14 + warmRatio * 0.28})` : 'rgba(120, 155, 190, 0.16)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(x, y - 6, auraR, 0, Math.PI * 2);
+    ctx.arc(x, y - 8, auraR, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Tattered Ashen Mantle & Iron-Cage Pauldrons
-    ctx.fillStyle = '#d8d8d8';
-    ctx.fillRect(x - 52, y - 20, 104, 72);
-    ctx.fillStyle = '#08080a';
-    ctx.fillRect(x - 48, y - 16, 96, 66);
-    // Ragged ash-hem cutouts along bottom
-    for (let rx = -46; rx <= 38; rx += 14) {
-      const cut = ((rx * 7) % 9) + 6;
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(x + rx, y + 52 - cut, 8, cut + 4);
-      ctx.fillStyle = '#888888';
-      ctx.fillRect(x + rx - 2, y + 48 - cut, 3, 4);
-    }
-
-    // High Collar Mantle & Iron Lantern-Cage Shoulder Guards
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 54, y - 22, 24, 16);
-    ctx.fillRect(x + 30, y - 22, 24, 16);
-    ctx.fillStyle = '#111111';
-    ctx.fillRect(x - 50, y - 18, 16, 8);
-    ctx.fillRect(x + 34, y - 18, 16, 8);
-    // Glowing brazier slits in shoulders
-    ctx.fillStyle = emberCol;
-    ctx.fillRect(x - 46, y - 16, 3, 6);
-    ctx.fillRect(x - 40, y - 16, 3, 6);
-    ctx.fillRect(x + 37, y - 16, 3, 6);
-    ctx.fillRect(x + 43, y - 16, 3, 6);
-
-    // Chest Plate with Embedded Hearth-Lantern Crest
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 24, y - 14, 48, 56);
-    ctx.fillStyle = '#0c0c10';
-    ctx.fillRect(x - 20, y - 10, 40, 48);
-    // Iron cage ribs across chest
-    ctx.fillStyle = '#999999';
-    ctx.fillRect(x - 14, y - 6, 3, 36);
-    ctx.fillRect(x + 11, y - 6, 3, 36);
-    ctx.fillRect(x - 16, y + 4, 32, 3);
-    ctx.fillRect(x - 16, y + 18, 32, 3);
-    // Core flame inside chest hearth
-    const coreH = 10 + warmRatio * 14 + Math.sin(t * 10) * 2;
-    ctx.fillStyle = emberCol;
-    ctx.fillRect(x - 5, y + 26 - coreH, 10, coreH);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 2, y + 24 - coreH * 0.5, 4, coreH * 0.5);
-
-    // 4. Hooded Shadowed Head, Ashen Mane & Chained Asymmetric Horns
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 28, y - 56, 56, 38);
-    ctx.fillStyle = '#070709';
-    ctx.fillRect(x - 24, y - 52, 48, 32);
-    // Flowing ash-silver beard & mane
-    ctx.fillStyle = '#dddddd';
-    ctx.fillRect(x - 30, y - 28, 60, 12);
-    ctx.fillRect(x - 22, y - 16, 44, 10);
-    ctx.fillRect(x - 12, y - 6, 24, 6);
-    ctx.fillStyle = '#888888';
-    ctx.fillRect(x - 24, y - 22, 6, 8);
-    ctx.fillRect(x + 18, y - 22, 6, 8);
-
-    // Sweeping Curved Horns (left horn cracked & wrapped in chains)
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 36, y - 68, 12, 18);
-    ctx.fillRect(x - 44, y - 78, 10, 14);
-    ctx.fillRect(x - 48, y - 84, 6, 8);
-    ctx.fillRect(x + 24, y - 68, 12, 18);
-    ctx.fillRect(x + 34, y - 78, 10, 14);
-    ctx.fillRect(x + 42, y - 84, 6, 8);
-    // Iron chain wrapped on left horn
-    ctx.fillStyle = '#777777';
-    ctx.fillRect(x - 40, y - 72, 14, 3);
-    ctx.fillRect(x - 36, y - 64, 12, 3);
-
-    // Shattered Ember-Crown (floating iron halo spires)
-    ctx.fillStyle = '#cccccc';
-    ctx.fillRect(x - 18, y - 64, 36, 8);
-    ctx.fillRect(x - 18, y - 74, 5, 10);
-    ctx.fillRect(x - 4, y - 80, 8, 16);
-    ctx.fillRect(x + 13, y - 74, 5, 10);
-    // Cracked ember glow in crown center
-    ctx.fillStyle = emberCol;
-    ctx.fillRect(x - 2, y - 74, 4, 8);
-
-    // Shadowed Brow & Eyes (somber ash-blue -> warm radiant gold)
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(x - 18, y - 48, 36, 12);
-    ctx.fillStyle = emberCol;
-    ctx.fillRect(x - 12, y - 43, 6, 4);
-    ctx.fillRect(x + 6, y - 43, 6, 4);
-    if (warmRatio >= 0.5) {
+    // 6 Floating Glass Soul-Vials orbiting behind his shoulders
+    const vialColors = ['#00e5ff', '#ff8800', '#3366ff', '#cc44ff', '#22dd66', '#ffee33'];
+    for (let i = 0; i < 6; i++) {
+      const ang = -Math.PI * 0.88 + (i / 5) * Math.PI * 0.76;
+      const vx = Math.round(x + Math.cos(ang) * 78);
+      const vy = Math.round(y - 12 + Math.sin(ang) * 52 + Math.sin(t * 2.8 + i * 1.1) * 3);
+      ctx.fillStyle = '#99aabb';
+      ctx.fillRect(vx - 4, vy - 8, 8, 2);
+      ctx.fillRect(vx - 4, vy + 6, 8, 2);
+      ctx.fillRect(vx - 4, vy - 6, 1, 12);
+      ctx.fillRect(vx + 3, vy - 6, 1, 12);
+      const pulse = 0.55 + warmRatio * 0.45 + Math.sin(t * 6 + i) * 0.12;
+      ctx.globalAlpha = Math.min(1, pulse);
+      ctx.fillStyle = vialColors[i];
+      ctx.fillRect(vx - 2, vy - 3, 4, 7);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x - 10, y - 42, 2, 2);
-      ctx.fillRect(x + 8, y - 42, 2, 2);
+      ctx.fillRect(vx - 1, vy - 1, 2, 3);
+      ctx.globalAlpha = 1;
     }
 
-    // 5. Left Weapon: Brazier-Cage Trident (Lantern-Halberd)
-    const tx = x - 68;
-    ctx.fillStyle = '#cccccc';
-    ctx.fillRect(tx, y - 58, 4, 114);
-    ctx.fillRect(tx - 14, y - 62, 32, 4);
-    ctx.fillRect(tx - 14, y - 82, 4, 20);
-    ctx.fillRect(tx + 14, y - 82, 4, 20);
-    // Central cage housing an eternal cinder
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(tx - 6, y - 86, 16, 4);
-    ctx.fillRect(tx - 6, y - 66, 16, 4);
-    ctx.fillRect(tx - 6, y - 82, 3, 16);
-    ctx.fillRect(tx + 7, y - 82, 3, 16);
-    ctx.fillStyle = emberCol;
-    ctx.fillRect(tx - 2, y - 80, 8, 12);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(tx, y - 77, 4, 6);
+    // Tattered Ashen Mantle (wide billowing dark cloak with jagged hem)
+    ctx.fillStyle = '#d8dce2';
+    ctx.fillRect(x - 52, y - 16, 104, 68);
+    ctx.fillStyle = '#111418';
+    ctx.fillRect(x - 48, y - 12, 96, 60);
+    // Jagged ash-tattered cloak tails swaying at bottom
+    for (let i = -48; i <= 40; i += 12) {
+      const tailH = 8 + ((Math.abs(i) * 7) % 10) + Math.round(Math.sin(t * 3 + i * 0.2) * 2);
+      ctx.fillStyle = '#d8dce2';
+      ctx.fillRect(x + i, y + 48, 10, tailH);
+      ctx.fillStyle = '#111418';
+      ctx.fillRect(x + i + 2, y + 48, 6, Math.max(2, tailH - 3));
+    }
 
-    // 6. Right Hand: Chained Royal Glass Lantern
-    const sway = Math.sin(t * 2.7) * 4;
-    const lx = Math.round(x + 64 + sway);
-    const ly = Math.round(y + 10);
-    // Hanging iron chain from right pauldron
-    ctx.fillStyle = '#aaaaaa';
-    ctx.fillRect(x + 52, y - 12, 12, 3);
-    ctx.fillRect(lx - 1, y - 10, 3, 10);
-    // Hex-top ornate lantern
+    // Ornate Iron-Grille Pauldrons (Lantern-cage shoulder armor)
+    for (const side of [-1, 1]) {
+      const px = side === -1 ? x - 56 : x + 32;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px, y - 22, 24, 20);
+      ctx.fillStyle = '#141820';
+      ctx.fillRect(px + 3, y - 19, 18, 14);
+      // Grille bars with glowing ember backing
+      ctx.fillStyle = emberCol;
+      ctx.fillRect(px + 5, y - 16, 14, 8);
+      ctx.fillStyle = '#141820';
+      ctx.fillRect(px + 9, y - 17, 2, 10);
+      ctx.fillRect(px + 14, y - 17, 2, 10);
+    }
+
+    // Furnace-Heart Breastplate (Cracked Iron Cage over glowing core)
+    ctx.fillStyle = '#e0e4ea';
+    ctx.fillRect(x - 24, y - 12, 48, 56);
+    ctx.fillStyle = '#0c0e12';
+    ctx.fillRect(x - 20, y - 8, 40, 48);
+    // Central Lantern-Crest Furnace
+    const coreH = 14 + Math.round(warmRatio * 10);
+    ctx.fillStyle = emberCol;
+    ctx.fillRect(x - 10, y + 20 - coreH, 20, coreH);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(lx - 8, ly - 22, 16, 4);
-    ctx.fillRect(lx - 13, ly - 18, 26, 4);
-    ctx.fillRect(lx - 13, ly + 16, 26, 4);
-    ctx.fillRect(lx - 12, ly - 14, 3, 30);
-    ctx.fillRect(lx + 9, ly - 14, 3, 30);
-    ctx.fillRect(lx - 1, ly - 14, 2, 30);
-    // Flame inside royal lantern
-    const flameH = 10 + warmRatio * 16 + Math.sin(t * 14) * 2;
-    ctx.fillStyle = warmRatio > 0.45 ? '#ffdd44' : '#ff8822';
-    ctx.fillRect(lx - 6, ly + 14 - flameH, 12, flameH);
+    ctx.fillRect(x - 4, y + 18 - Math.round(coreH * 0.55), 8, Math.round(coreH * 0.55));
+    // Cage iron bars across the chest furnace
+    ctx.fillStyle = '#e0e4ea';
+    ctx.fillRect(x - 14, y + 2, 28, 3);
+    ctx.fillRect(x - 14, y + 22, 28, 3);
+    ctx.fillRect(x - 12, y + 2, 3, 22);
+    ctx.fillRect(x - 1, y + 2, 2, 22);
+    ctx.fillRect(x + 9, y + 2, 3, 22);
+
+    // Hooded Cowl & Somber Face
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(lx - 3, ly + 14 - flameH * 0.55, 6, flameH * 0.55);
+    ctx.fillRect(x - 24, y - 56, 48, 38);
+    ctx.fillStyle = '#08090c';
+    ctx.fillRect(x - 20, y - 52, 40, 30);
+
+    // Sweeping Chained Ram-Horns
+    ctx.fillStyle = '#e4e8ee';
+    ctx.fillRect(x - 34, y - 62, 12, 14);
+    ctx.fillRect(x - 42, y - 70, 10, 12);
+    ctx.fillRect(x - 46, y - 64, 6, 8);
+    ctx.fillRect(x + 22, y - 62, 12, 14);
+    ctx.fillRect(x + 32, y - 70, 10, 12);
+    ctx.fillRect(x + 40, y - 64, 6, 8);
+    // Iron rings around horns
+    ctx.fillStyle = '#667788';
+    ctx.fillRect(x - 32, y - 58, 4, 10);
+    ctx.fillRect(x + 28, y - 58, 4, 10);
+
+    // Gothic Candelabra Crown (3 spires that ignite as warmth rises!)
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(x - 18, y - 64, 36, 8);
+    ctx.fillRect(x - 16, y - 74, 4, 10);
+    ctx.fillRect(x - 2, y - 78, 4, 14);
+    ctx.fillRect(x + 12, y - 74, 4, 10);
+    // Crown candle flames lighting up progressively
+    const candleFlames = [
+      { cx: x - 14, cy: y - 78, thr: 0.33 },
+      { cx: x, cy: y - 82, thr: 0.99 },
+      { cx: x + 14, cy: y - 78, thr: 0.66 }
+    ];
+    candleFlames.forEach(cf => {
+      if (warmRatio >= cf.thr) {
+        const fh = 5 + Math.round(Math.sin(t * 16 + cf.cx) * 1.5);
+        ctx.fillStyle = '#ffdd44';
+        ctx.fillRect(cf.cx - 2, cf.cy - fh, 4, fh + 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cf.cx - 1, cf.cy - fh + 2, 2, Math.max(2, fh - 1));
+      }
+    });
+
+    // Layered Frost-Rimed Ash Beard
+    ctx.fillStyle = '#eef2f6';
+    ctx.fillRect(x - 24, y - 28, 48, 12);
+    ctx.fillRect(x - 18, y - 16, 36, 10);
+    ctx.fillRect(x - 10, y - 6, 20, 6);
+    ctx.fillStyle = '#9aa6b4';
+    ctx.fillRect(x - 14, y - 14, 6, 8);
+    ctx.fillRect(x + 8, y - 14, 6, 8);
+
+    // Deep Shadowed Eyes (icy pale blue -> glowing sunrise gold)
+    ctx.fillStyle = emberCol;
+    ctx.fillRect(x - 12, y - 42, 6, 5);
+    ctx.fillRect(x + 6, y - 42, 6, 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 10, y - 41, 2, 2);
+    ctx.fillRect(x + 8, y - 41, 2, 2);
+
+    // Censer-Halberd (left side - wrought-iron crescent blade + hanging brazier)
+    const hx = x - 68;
+    ctx.fillStyle = '#c8d0d8';
+    ctx.fillRect(hx, y - 72, 4, 126);
+    // Gothic crescent blade
+    ctx.fillRect(hx - 14, y - 74, 14, 4);
+    ctx.fillRect(hx - 18, y - 68, 6, 22);
+    ctx.fillRect(hx - 12, y - 50, 12, 4);
+    ctx.fillRect(hx + 4, y - 76, 10, 4);
+    ctx.fillRect(hx - 2, y - 86, 8, 14);
+    // Hanging glowing censer cage inside halberd crook
+    const cSway = Math.round(Math.sin(t * 3.5) * 2);
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(hx + 9 + cSway, y - 72, 2, 10);
+    ctx.fillRect(hx + 5 + cSway, y - 62, 10, 12);
+    ctx.fillStyle = emberCol;
+    ctx.fillRect(hx + 7 + cSway, y - 59, 6, 6);
+
+    // Ornate Cathedral Soul-Lantern on chain (right side)
+    const lSway = Math.sin(t * 2.9) * 3;
+    const lx = Math.round(x + 64 + lSway);
+    const ly = Math.round(y + 8 + Math.cos(t * 2.9) * 2);
+    // Chain from right gauntlet
+    ctx.fillStyle = '#b0bac4';
+    ctx.fillRect(x + 56, y - 8, 8, 3);
+    ctx.fillRect(lx - 1, y - 8, 2, 14);
+    // Lantern peaked spire roof & gothic frame
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(lx - 3, ly - 26, 6, 5);
+    ctx.fillRect(lx - 8, ly - 21, 16, 4);
+    ctx.fillRect(lx - 13, ly - 17, 26, 4);
+    ctx.fillRect(lx - 13, ly + 17, 26, 4);
+    ctx.fillRect(lx - 12, ly - 13, 3, 30);
+    ctx.fillRect(lx + 9, ly - 13, 3, 30);
+    // Lantern glass inner glow
+    const lGrad = ctx.createRadialGradient(lx, ly + 2, 2, lx, ly + 2, 34 + warmRatio * 24);
+    lGrad.addColorStop(0, warmRatio > 0.4 ? 'rgba(255, 220, 80, 0.48)' : 'rgba(255, 130, 40, 0.35)');
+    lGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = lGrad;
+    ctx.beginPath();
+    ctx.arc(lx, ly + 2, 34 + warmRatio * 24, 0, Math.PI * 2);
+    ctx.fill();
+    // Multi-layered dancing flame
+    const flameH = 10 + warmRatio * 15 + Math.sin(t * 15) * 2;
+    ctx.fillStyle = warmRatio > 0.5 ? '#ffdd44' : '#ff7722';
+    ctx.fillRect(lx - 5, ly + 15 - flameH, 10, flameH);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(lx - 2, ly + 15 - flameH * 0.55, 4, flameH * 0.55);
+    // Gothic cross mullion over glass
+    ctx.fillStyle = '#d4af37';
+    ctx.fillRect(lx - 9, ly + 1, 18, 2);
 
     ctx.restore();
   }
 
   function drawSansSprite(cx, cy, t) {
-    // Lanterntale Original: The Gaslamp Reaper (Streetlamp Keeper Sans)
-    const bob = Math.sin(t * 4.2) * 2;
+    // Original Lanterntale Design: Lamplighter's Tattered Trench-Coat, Spectral Lighthouse Scarf,
+    // Cracked Phosphorescent Skull & Hovering Victorian Gas Streetlamp
+    const bob = Math.sin(t * 4.5) * 2;
     const x = Math.round(cx + BOSS.dodgeOffset + (BOSS.hitShake > 0 ? (Math.random() - 0.5) * 12 : 0));
     const y = Math.round(cy + bob);
     const inv = GAME.whiteNight;
     const fg = inv ? '#000000' : '#ffffff';
     const bg = inv ? '#ffffff' : '#000000';
-    const lampCol = inv ? '#006688' : '#00e5ff';
+    const cyan = inv ? '#005577' : '#00e5ff';
+    const accent = inv ? '#222222' : '#d4af37';
 
     ctx.save();
 
-    // 1. Tilted Old Street Gaslamp rising behind Sans (Lanterntale Emblem)
-    const postX = x - 48;
-    const postY = y - 62;
-    ctx.fillStyle = inv ? '#222222' : '#777777';
-    ctx.fillRect(postX, postY, 4, 118);
-    ctx.fillRect(postX - 4, postY + 112, 12, 4);
-    ctx.fillRect(postX - 2, postY, 22, 4);
-    // Cracked glass gaslamp head
-    ctx.fillStyle = fg;
-    ctx.fillRect(postX + 12, postY + 4, 14, 3);
-    ctx.fillRect(postX + 11, postY + 7, 2, 16);
-    ctx.fillRect(postX + 25, postY + 7, 2, 16);
-    ctx.fillRect(postX + 12, postY + 23, 14, 3);
+    // Hovering Wrought-Iron Victorian Gas Streetlamp (over left shoulder)
+    const lampSway = Math.sin(t * 3.1) * 3;
+    const lx = Math.round(x - 58 + lampSway);
+    const ly = Math.round(y - 22 + Math.cos(t * 2.4) * 3);
+    // Crooked iron lamp bracket & dangling chains
+    ctx.fillStyle = inv ? '#333333' : '#778899';
+    ctx.fillRect(lx - 2, ly - 24, 4, 10);
+    ctx.fillRect(lx - 10, ly - 16, 20, 4);
+    ctx.fillRect(lx - 13, ly - 12, 26, 3);
+    ctx.fillRect(lx - 10, ly + 14, 20, 4);
+    ctx.fillRect(lx - 5, ly + 18, 10, 4);
+    // Vertical glass bars
+    ctx.fillRect(lx - 11, ly - 9, 3, 23);
+    ctx.fillRect(lx + 8, ly - 9, 3, 23);
     if (!BOSS.lanternBroken) {
-      const lg = ctx.createRadialGradient(postX + 19, postY + 15, 2, postX + 19, postY + 15, 36);
-      lg.addColorStop(0, inv ? 'rgba(0, 120, 160, 0.35)' : 'rgba(0, 229, 255, 0.45)');
-      lg.addColorStop(1, 'rgba(0, 229, 255, 0)');
-      ctx.fillStyle = lg;
+      // Cold cyan phosphorescent streetlamp halo
+      const halo = ctx.createRadialGradient(lx, ly + 2, 2, lx, ly + 2, 42);
+      halo.addColorStop(0, inv ? 'rgba(0, 0, 0, 0.28)' : 'rgba(0, 229, 255, 0.42)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(postX + 19, postY + 15, 36, 0, Math.PI * 2);
+      ctx.arc(lx, ly + 2, 42, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = lampCol;
-      ctx.fillRect(postX + 15, postY + 10, 8, 11);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(postX + 17, postY + 12, 4, 6);
-    }
-
-    // 2. Flowing Tattered Lamplighter Longcoat & Boots
-    const coatWave = Math.round(Math.sin(t * 5.2) * 3);
-    // Boots
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 18, y + 46, 12, 10);
-    ctx.fillRect(x + 6, y + 46, 12, 10);
-    ctx.fillStyle = bg;
-    ctx.fillRect(x - 16, y + 48, 8, 6);
-    ctx.fillRect(x + 8, y + 48, 8, 6);
-
-    // Longcoat lower flare (billowing left/right)
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 32 + coatWave, y + 18, 22, 30);
-    ctx.fillRect(x + 10 + coatWave, y + 18, 22, 30);
-    ctx.fillStyle = bg;
-    ctx.fillRect(x - 29 + coatWave, y + 20, 17, 26);
-    ctx.fillRect(x + 12 + coatWave, y + 20, 17, 26);
-    // Coat upper torso & broad notched lapels
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 30, y - 16, 60, 38);
-    ctx.fillStyle = bg;
-    ctx.fillRect(x - 26, y - 12, 52, 32);
-    // Brass buttons along coat
-    ctx.fillStyle = '#d4af37';
-    ctx.fillRect(x - 18, y - 4, 3, 3);
-    ctx.fillRect(x - 18, y + 6, 3, 3);
-    ctx.fillRect(x + 15, y - 4, 3, 3);
-    ctx.fillRect(x + 15, y + 6, 3, 3);
-
-    // 3. Iron Lantern-Cage Ribcage with Pulsing Cyan Phosphor Core
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 12, y - 12, 24, 34);
-    ctx.fillStyle = bg;
-    ctx.fillRect(x - 9, y - 9, 18, 28);
-    if (!BOSS.lanternBroken) {
-      const pulse = 0.65 + Math.sin(t * 9) * 0.35;
-      ctx.fillStyle = lampCol;
-      ctx.globalAlpha = pulse;
-      ctx.fillRect(x - 6, y - 5, 12, 20);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x - 3, y - 1, 6, 10);
-    }
-    // Iron ribs over the core
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 10, y - 4, 20, 3);
-    ctx.fillRect(x - 10, y + 4, 20, 3);
-    ctx.fillRect(x - 10, y + 12, 20, 3);
-    ctx.fillRect(x - 1, y - 10, 2, 30);
-
-    // 4. Wind-Swept Frayed Lamplighter Scarf (Cyan-trimmed)
-    const scarfSway = Math.round(Math.sin(t * 6.5) * 4);
-    ctx.fillStyle = fg;
-    ctx.fillRect(x - 24, y - 20, 48, 9);
-    ctx.fillStyle = lampCol;
-    ctx.fillRect(x - 22, y - 13, 44, 2);
-    // Trailing scarf tail billowing to the right
-    ctx.fillStyle = fg;
-    ctx.fillRect(x + 22, y - 18, 16, 8);
-    ctx.fillRect(x + 34, y - 15 + scarfSway, 16, 7);
-    ctx.fillStyle = lampCol;
-    ctx.fillRect(x + 36, y - 10 + scarfSway, 12, 2);
-
-    // 5. Right Arm + Chained Soul-Lantern (Raised high during gravity slam!)
-    const armUp = BOSS.armRaise > 0;
-    const sway = Math.sin(t * 4.0) * 4;
-    const lx = Math.round(armUp ? x + 44 : x + 42 + sway);
-    const ly = Math.round(armUp ? y - 34 : y + 16);
-
-    ctx.fillStyle = fg;
-    if (armUp) {
-      ctx.fillRect(x + 28, y - 26, 12, 24);
-      ctx.fillStyle = bg;
-      ctx.fillRect(x + 31, y - 23, 6, 18);
+      // Flickering blue-white gas mantle flame
+      const lfh = 12 + Math.sin(t * 18) * 2.5;
+      ctx.fillStyle = cyan;
+      ctx.fillRect(lx - 5, ly + 12 - lfh, 10, lfh);
+      ctx.fillStyle = inv ? '#000000' : '#ffffff';
+      ctx.fillRect(lx - 2, ly + 11 - lfh * 0.6, 4, lfh * 0.6);
     } else {
-      ctx.fillRect(x + 28, y - 10, 12, 20);
-      ctx.fillStyle = bg;
-      ctx.fillRect(x + 31, y - 7, 6, 14);
-    }
-    if (!BOSS.lanternBroken) {
-      // Chain link
-      ctx.fillStyle = '#d4af37';
-      ctx.fillRect(lx - 1, armUp ? ly - 14 : ly - 16, 2, 8);
-      // Ornate Brass Lantern
-      ctx.fillRect(lx - 7, ly - 10, 14, 3);
-      ctx.fillRect(lx - 7, ly + 10, 14, 3);
-      ctx.fillRect(lx - 7, ly - 7, 2, 17);
-      ctx.fillRect(lx + 5, ly - 7, 2, 17);
-      ctx.fillStyle = lampCol;
-      ctx.fillRect(lx - 4, ly - 5, 8, 13);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(lx - 2, ly - 2, 4, 7);
-      if (armUp) {
-        ctx.strokeStyle = lampCol;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(lx, ly, 16 + Math.sin(t * 24) * 3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      // Shattered lamp with rising ash smoke
+      ctx.fillStyle = '#555555';
+      const smk = (t * 22) % 16;
+      ctx.fillRect(lx - 2, ly - 4 - smk, 4, 4);
+      ctx.fillRect(lx + 2, ly - 12 - ((smk + 8) % 16), 3, 3);
     }
 
-    // 6. Skull Head with Soot Hood Rim, Lightning Crack & Blazing Phosphor Wisp
-    // Back hood shadow
+    // Flowing Spectral Lighthouse Scarf billowing behind right shoulder
+    const wave1 = Math.round(Math.sin(t * 5.2) * 3);
+    const wave2 = Math.round(Math.sin(t * 5.2 - 1.1) * 5);
+    const wave3 = Math.round(Math.sin(t * 5.2 - 2.2) * 6);
+    ctx.fillStyle = cyan;
+    ctx.fillRect(x + 22, y - 14 + wave1, 18, 9);
+    ctx.fillRect(x + 38, y - 12 + wave2, 16, 8);
+    ctx.fillRect(x + 52, y - 9 + wave3, 12, 6);
     ctx.fillStyle = fg;
-    ctx.fillRect(x - 27, y - 62, 54, 42);
-    ctx.fillStyle = bg;
-    ctx.fillRect(x - 24, y - 59, 48, 37);
+    ctx.fillRect(x + 28, y - 14 + wave1, 4, 9);
+    ctx.fillRect(x + 44, y - 12 + wave2, 4, 8);
 
-    // Skull cranium
+    // Boots / Greaves
     ctx.fillStyle = fg;
-    ctx.fillRect(x - 21, y - 56, 42, 33);
-    ctx.fillRect(x - 17, y - 60, 34, 4);
-    ctx.fillRect(x - 15, y - 23, 30, 5);
-
-    // Eye sockets
+    ctx.fillRect(x - 19, y + 44, 13, 10);
+    ctx.fillRect(x + 6, y + 44, 13, 10);
     ctx.fillStyle = bg;
-    ctx.fillRect(x - 14, y - 47, 10, 10);
-    ctx.fillRect(x + 4, y - 47, 10, 10);
+    ctx.fillRect(x - 17, y + 46, 9, 6);
+    ctx.fillRect(x + 8, y + 46, 9, 6);
 
-    // Jagged crack running across forehead into left eye socket
+    // Tattered Long Lamplighter's Trench-Coat
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 32, y - 16, 64, 58);
     ctx.fillStyle = bg;
-    ctx.fillRect(x + 8, y - 58, 2, 6);
-    ctx.fillRect(x + 10, y - 53, 2, 6);
-    ctx.fillRect(x + 7, y - 37, 2, 5);
+    ctx.fillRect(x - 28, y - 12, 56, 52);
+    // Asymmetrical fluttering coattails
+    const hemL = Math.round(Math.sin(t * 4.2) * 2);
+    const hemR = Math.round(Math.cos(t * 4.2) * 2);
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 34, y + 24, 12, 20 + hemL);
+    ctx.fillRect(x + 22, y + 24, 12, 20 + hemR);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 31, y + 26, 7, 15 + hemL);
+    ctx.fillRect(x + 24, y + 26, 7, 15 + hemR);
+    // Brass coat buttons & chain trim
+    ctx.fillStyle = accent;
+    ctx.fillRect(x - 16, y - 4, 3, 3);
+    ctx.fillRect(x - 16, y + 6, 3, 3);
+    ctx.fillRect(x + 13, y - 4, 3, 3);
+    ctx.fillRect(x + 13, y + 6, 3, 3);
+    ctx.fillRect(x - 26, y + 20, 12, 2);
 
-    // Left Eye Blazing Cyan-Gold Phosphor Flame Wisp
+    // Exposed Skeletal Ribcage with Phosphorescent Soul-Wisp Core
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 11, y - 12, 22, 34);
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 8, y - 8, 16, 26);
+    // Glowing wisp inside ribs
+    ctx.fillStyle = cyan;
+    ctx.fillRect(x - 3, y - 1 + Math.round(Math.sin(t * 10)), 6, 10);
+    // Ribs over the core
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 9, y - 6, 18, 3);
+    ctx.fillRect(x - 9, y + 1, 18, 3);
+    ctx.fillRect(x - 8, y + 8, 16, 3);
+    ctx.fillRect(x - 2, y - 10, 4, 28);
+
+    // Upturned Jagged Coat Collar & Wrapped Cyan Scarf Neck
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 28, y - 24, 10, 12);
+    ctx.fillRect(x + 18, y - 24, 10, 12);
+    ctx.fillStyle = cyan;
+    ctx.fillRect(x - 20, y - 20, 40, 8);
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 12, y - 20, 4, 8);
+    ctx.fillRect(x + 6, y - 20, 4, 8);
+
+    // Telekinetic Spectral Gauntlet during Gravity Slam
+    if (BOSS.armRaise > 0) {
+      const gx = x + 42;
+      const gy = y - 26;
+      // Rotating cyan rune ring
+      ctx.strokeStyle = cyan;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gx + 6, gy + 4, 16, t * 8, t * 8 + Math.PI * 1.4);
+      ctx.stroke();
+      // Skeletal claw hand
+      ctx.fillStyle = fg;
+      ctx.fillRect(gx, gy - 6, 12, 20);
+      ctx.fillRect(gx - 2, gy - 12, 3, 8);
+      ctx.fillRect(gx + 4, gy - 14, 3, 10);
+      ctx.fillRect(gx + 10, gy - 11, 3, 7);
+      ctx.fillStyle = cyan;
+      ctx.fillRect(gx + 3, gy - 2, 6, 6);
+    }
+
+    // Cracked Lantern-Keeper Skull
+    ctx.fillStyle = fg;
+    ctx.fillRect(x - 23, y - 58, 46, 34);
+    ctx.fillRect(x - 18, y - 63, 36, 5);
+    ctx.fillRect(x - 16, y - 24, 32, 6);
+    // Cheekbone shading
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 23, y - 34, 4, 10);
+    ctx.fillRect(x + 19, y - 34, 4, 10);
+
+    // Jagged Crack running vertically from Left Eye Socket
+    ctx.fillStyle = bg;
+    ctx.fillRect(x + 8, y - 59, 2, 13);
+    ctx.fillRect(x + 10, y - 54, 2, 5);
+    ctx.fillRect(x + 7, y - 36, 2, 7);
+
+    // Eye Sockets
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 15, y - 48, 11, 11);
+    ctx.fillRect(x + 4, y - 48, 11, 11);
+
+    // Right Eye Pupil & Left Eye Rising Spectral Will-o'-the-Wisp Plume
     if (BOSS.eyeGlow) {
-      const flicker = Math.sin(t * 30) > 0 ? lampCol : '#ffee33';
+      const flicker = Math.sin(t * 28) > 0 ? cyan : (inv ? '#444444' : '#ffee33');
       ctx.fillStyle = flicker;
-      ctx.fillRect(x + 6, y - 45, 6, 6);
-      // Streaming flame tail shooting upward-right
-      const wy = Math.round(Math.sin(t * 22) * 2);
-      ctx.fillStyle = lampCol;
-      ctx.fillRect(x + 12, y - 47 + wy, 10, 4);
-      ctx.fillRect(x + 20, y - 51 - wy, 10, 3);
-      ctx.fillRect(x + 28, y - 54 + wy, 6, 2);
-      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 6, y - 45, 7, 7);
+      // Rising animated spectral flame plume from cracked socket
+      const p1 = Math.round(Math.sin(t * 22) * 3);
+      const p2 = Math.round(Math.cos(t * 19) * 4);
+      ctx.fillStyle = cyan;
+      ctx.fillRect(x + 7, y - 55, 6, 10);
+      ctx.fillRect(x + 9 + p1, y - 65, 5, 11);
+      ctx.fillRect(x + 12 + p2, y - 74, 3, 9);
+      ctx.fillStyle = inv ? '#000000' : '#ffffff';
       ctx.fillRect(x + 8, y - 44, 3, 3);
-      // Right pupil (cold pinpoint)
+      // Right eye sharp cold pinpoint
       ctx.fillStyle = fg;
-      ctx.fillRect(x - 10, y - 43, 3, 3);
+      ctx.fillRect(x - 11, y - 44, 4, 4);
     } else {
       ctx.fillStyle = fg;
-      ctx.fillRect(x - 10, y - 43, 3, 3);
-      ctx.fillRect(x + 7, y - 43, 3, 3);
+      ctx.fillRect(x - 11, y - 44, 4, 4);
+      ctx.fillRect(x + 8, y - 44, 4, 4);
     }
 
-    // Nasal cavity
+    // Hollow Nose
     ctx.fillStyle = bg;
     ctx.fillRect(x - 2, y - 36, 4, 5);
 
-    // Sharp eerie grin
+    // Sharp Wide Grin
     ctx.fillStyle = bg;
     ctx.fillRect(x - 15, y - 29, 30, 6);
     ctx.fillStyle = fg;
@@ -1120,12 +1171,12 @@
       ctx.fillRect(x + tx, y - 29, 2, 6);
     }
 
-    // Sweat drops in late phases
+    // Phosphorescent Sweat Sparks in Late Phases
     if (BOSS.sweating) {
-      const sy = (t * 25) % 10;
-      ctx.fillStyle = lampCol;
-      ctx.fillRect(x - 28, y - 50 + sy, 3, 5);
-      ctx.fillRect(x + 26, y - 44 + ((sy + 5) % 10), 3, 5);
+      const sy = (t * 26) % 12;
+      ctx.fillStyle = cyan;
+      ctx.fillRect(x - 27, y - 52 + sy, 3, 5);
+      ctx.fillRect(x + 25, y - 46 + ((sy + 6) % 12), 3, 5);
     }
 
     // MISS text when dodging
@@ -1133,7 +1184,7 @@
       ctx.fillStyle = inv ? '#333333' : '#cccccc';
       ctx.font = 'bold 24px "Press Start 2P", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('MISS', cx, cy - 68);
+      ctx.fillText('MISS', cx, cy - 72);
     }
 
     ctx.restore();
@@ -1311,7 +1362,6 @@
     GAME.darknessAlpha = 0;
     GAME.lightRadiusBonus = 0;
     GAME.blackCutTimer = 0;
-    GAME.debugDeaths = 0;
 
     hazards = [];
     blasters = [];
@@ -1341,7 +1391,9 @@
     BOSS.lanternBroken = false;
     BOSS.fakeMercyOffered = false;
 
+    GAME.debugDeaths = 0;
     PLAYER.invuln = 0;
+    PLAYER.debugGrace = 0;
     PLAYER.kr = 0;
     PLAYER.mode = 'RED';
     PLAYER.gravDir = 'DOWN';
@@ -1811,6 +1863,7 @@
   // 8. PLAYER DAMAGE, KR, AND COLLISION
   // =========================================================================
   function damagePlayer(amount, isMenuBone = false) {
+    if (GAME.debugMode && PLAYER.debugGrace > 0) return;
     if (GAME.route === 'P') {
       if (PLAYER.invuln > 0) return;
       const dmg = Math.max(1, amount - PLAYER.damageReduceNext);
@@ -1835,10 +1888,13 @@
       GAME.debugDeaths++;
       PLAYER.hp = PLAYER.maxHp;
       PLAYER.kr = 0;
-      PLAYER.invuln = 30;
+      PLAYER.debugGrace = 30;
       GAME.shakeTimer = 10;
       GAME.shakeMag = 6;
-      AudioEngine.sfx.heal();
+      AudioEngine.sfx.shatter();
+      if (GAME.state === 'BOSS_SPEECH') {
+        enterPlayerTurn();
+      }
       return;
     }
     GAME.state = 'GAME_OVER';
@@ -1880,6 +1936,7 @@
 
     if (GAME.shakeTimer > 0) GAME.shakeTimer -= step;
     if (GAME.blackCutTimer > 0) GAME.blackCutTimer -= step;
+    if (PLAYER.debugGrace > 0) PLAYER.debugGrace -= step;
     if (BOSS.armRaise > 0) BOSS.armRaise -= step;
     if (BOSS.hitShake > 0) BOSS.hitShake -= step;
     if (BOSS.missTimer > 0) BOSS.missTimer -= step;
@@ -2122,7 +2179,6 @@
             startBossSpeech('……信じたのか？\nじゃあ、永遠の暗闇で\n眠ってな。', () => {
               PLAYER.hp = 0;
               triggerGameOver();
-              if (GAME.debugMode) enterPlayerTurn();
             });
           } else {
             showMenuMessage('* サンズは 逃がしてくれない。', () => { MENU.substate = 'MAIN'; });
@@ -2257,35 +2313,35 @@
       PLAYER.x += dx * spd;
       PLAYER.y += dy * spd;
     } else {
-      // BLUE SOUL GRAVITY MODE (4-way support!)
+      // BLUE SOUL GRAVITY MODE (4-way support! ~1.5x higher jump)
       const g = 0.42 * step;
-      const jumpSpd = 8.5;
+      const jumpSpd = 8.4;
       if (PLAYER.gravDir === 'DOWN') {
         if (keys.left) PLAYER.x -= spd;
         if (keys.right) PLAYER.x += spd;
         if (keys.up && PLAYER.onGround) { PLAYER.vy = -jumpSpd; PLAYER.onGround = false; }
-        if (!keys.up && PLAYER.vy < -2.2) PLAYER.vy *= 0.65; // Variable jump height
+        if (!keys.up && PLAYER.vy < -2.7) PLAYER.vy *= 0.68; // Variable jump height
         PLAYER.vy += g;
         PLAYER.y += PLAYER.vy * step;
       } else if (PLAYER.gravDir === 'UP') {
         if (keys.left) PLAYER.x -= spd;
         if (keys.right) PLAYER.x += spd;
         if (keys.down && PLAYER.onGround) { PLAYER.vy = jumpSpd; PLAYER.onGround = false; }
-        if (!keys.down && PLAYER.vy > 2.2) PLAYER.vy *= 0.65;
+        if (!keys.down && PLAYER.vy > 2.7) PLAYER.vy *= 0.68;
         PLAYER.vy -= g;
         PLAYER.y += PLAYER.vy * step;
       } else if (PLAYER.gravDir === 'LEFT') {
         if (keys.up) PLAYER.y -= spd;
         if (keys.down) PLAYER.y += spd;
         if (keys.right && PLAYER.onGround) { PLAYER.vx = jumpSpd; PLAYER.onGround = false; }
-        if (!keys.right && PLAYER.vx > 2.2) PLAYER.vx *= 0.65;
+        if (!keys.right && PLAYER.vx > 2.7) PLAYER.vx *= 0.68;
         PLAYER.vx -= g;
         PLAYER.x += PLAYER.vx * step;
       } else if (PLAYER.gravDir === 'RIGHT') {
         if (keys.up) PLAYER.y -= spd;
         if (keys.down) PLAYER.y += spd;
         if (keys.left && PLAYER.onGround) { PLAYER.vx = -jumpSpd; PLAYER.onGround = false; }
-        if (!keys.left && PLAYER.vx < -2.2) PLAYER.vx *= 0.65;
+        if (!keys.left && PLAYER.vx < -2.7) PLAYER.vx *= 0.68;
         PLAYER.vx += g;
         PLAYER.x += PLAYER.vx * step;
       }
@@ -2450,22 +2506,22 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Debug Mode HUD (Top-Left)
+    // Debug Mode HUD (Top-Left: Large DEBUG + DEAD counter)
     if (GAME.debugMode) {
       ctx.save();
-      const inv = GAME.whiteNight;
       ctx.textAlign = 'left';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#000000';
       ctx.font = 'bold 28px "Press Start 2P", monospace';
-      ctx.fillStyle = '#000000';
+      ctx.strokeText('DEBUG', 14, 38);
+      ctx.fillStyle = '#00ff66';
       ctx.fillText('DEBUG', 14, 38);
-      ctx.fillStyle = inv ? '#dd0000' : '#ff3355';
-      ctx.fillText('DEBUG', 12, 36);
 
       ctx.font = 'bold 18px "Press Start 2P", monospace';
-      ctx.fillStyle = '#000000';
-      ctx.fillText(`DEAD: ${GAME.debugDeaths}`, 14, 66);
-      ctx.fillStyle = inv ? '#000000' : '#ffff00';
-      ctx.fillText(`DEAD: ${GAME.debugDeaths}`, 12, 64);
+      const deadLabel = `DEAD: ${GAME.debugDeaths}`;
+      ctx.strokeText(deadLabel, 14, 66);
+      ctx.fillStyle = '#ff4466';
+      ctx.fillText(deadLabel, 14, 66);
       ctx.restore();
     }
 
