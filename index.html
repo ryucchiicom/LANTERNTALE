@@ -726,8 +726,11 @@
   const BOSS = {
     name: '',
     turn: 0,
-    warmth: 0,       // P Route: 0..100
-    gAttacksLeft: 13, // G Route: 13 FIGHTs needed
+    warmth: 0,        // P Route: 0..100
+    gAttacksLeft: 15, // G Route: 15 FIGHTs needed (12 normal + fake mercy + 1 final + finishing blow)
+    gNextPhase: 1,    // Sequential normal attack index (1..12)
+    gFinalUsed: false, // Final attack can trigger strictly once
+    gLastPattern: -1,  // Avoid consecutive duplicates in random fallback
     dodgeOffset: 0,
     dodgeTimer: 0,
     missTimer: 0,
@@ -774,6 +777,7 @@
   let attackTimer = 0;
   let attackDuration = 300;
   let attackUpdater = null;
+  let attackSpawnPos = null;
 
   // Game Over / Ending visuals
   let heartShards = [];
@@ -1413,7 +1417,10 @@
 
     BOSS.turn = 0;
     BOSS.warmth = 0;
-    BOSS.gAttacksLeft = 13;
+    BOSS.gAttacksLeft = 15;
+    BOSS.gNextPhase = 1;
+    BOSS.gFinalUsed = false;
+    BOSS.gLastPattern = -1;
     BOSS.dodgeOffset = 0;
     BOSS.dodgeTimer = 0;
     BOSS.missTimer = 0;
@@ -1549,13 +1556,33 @@
     platforms = [];
     warnings = [];
     attackTimer = 0;
+    attackSpawnPos = null;
     GAME.whiteNight = false;
 
-    const phase = phaseOverride !== null ? phaseOverride : BOSS.turn;
-
     if (GAME.route === 'P') {
+      const phase = phaseOverride !== null ? phaseOverride : BOSS.turn;
       setupPRouteAttack(phase % 6);
     } else {
+      const TOTAL_G_NORMAL = 12;
+      let phase;
+      if (phaseOverride !== null) {
+        phase = phaseOverride;
+      } else if (!BOSS.gFinalUsed && BOSS.gAttacksLeft <= 1) {
+        // Trigger Final Special Attack strictly ONCE right before the final blow
+        phase = 99;
+        BOSS.gFinalUsed = true;
+      } else if (BOSS.gNextPhase <= TOTAL_G_NORMAL) {
+        phase = BOSS.gNextPhase;
+        BOSS.gNextPhase++;
+      } else {
+        // All normal attacks finished while more FIGHTs are still needed -> pick randomly from previous attacks
+        const pool = [];
+        for (let k = 1; k <= TOTAL_G_NORMAL; k++) {
+          if (k !== BOSS.gLastPattern) pool.push(k);
+        }
+        phase = pool[Math.floor(Math.random() * pool.length)];
+      }
+      BOSS.gLastPattern = phase;
       setupGRouteAttack(phase);
     }
   }
@@ -1723,20 +1750,37 @@
         }
       };
     } else if (p === 4) {
-      // 5. Moving Platforms & Blaster Rain
+      // 5. 3-Tier Platforms & 3-Lane Blasters (物理的に確実に回避可能：薄い床骨＋3段それぞれにリフト配置)
       PLAYER.mode = 'BLUE';
       PLAYER.gravDir = 'DOWN';
-      BOX.tx = 140; BOX.ty = 230; BOX.tw = 360; BOX.th = 160;
-      attackDuration = 360;
-      // Floor of bones
-      spawnBone(140, 376, 360, 14, 0, 0, 'WHITE', 360);
-      platforms.push({ x: 180, y: 315, w: 68, h: 8, vx: 2.2 });
-      platforms.push({ x: 360, y: 275, w: 68, h: 8, vx: -2.2 });
-      attackUpdater = (t) => {
-        if (t % 55 === 25) {
-          const side = Math.random() < 0.5;
-          spawnBlaster(side ? BOX.x - 45 : BOX.x + BOX.w + 45, BOX.y + 30 + Math.random() * 90, side ? 0 : Math.PI, 28, 18, 52);
+      BOX.tx = 140; BOX.ty = 210; BOX.tw = 360; BOX.th = 180;
+      attackDuration = 390;
+      // 薄い床骨 (height: 7px)
+      spawnBone(140, 383, 360, 7, 0, 0, 'WHITE', 410);
+      // 3段それぞれにリフトを配置（上段 y=264 / 中段 y=312 / 下段 y=360）
+      platforms.push({ x: 370, y: 264, w: 86, h: 7, vx: -1.8, mode: 'bounce' });
+      platforms.push({ x: 170, y: 312, w: 86, h: 7, vx: 2.0, mode: 'bounce' });
+      platforms.push({ x: 277, y: 360, w: 86, h: 7, vx: 1.5, mode: 'bounce' });
+      attackSpawnPos = { x: 320, y: 350 };
+      const lanes = [254, 302, 350];
+      let lastTick = -1;
+      let waveIdx = 0;
+      attackUpdater = (rawT) => {
+        if (rawT <= lastTick) return;
+        for (let t = lastTick + 1; t <= rawT; t++) {
+          if (t >= 40 && t <= 330 && (t - 40) % 56 === 0) {
+            const safeLane = Math.floor(Math.random() * 3);
+            const fireCount = waveIdx < 2 ? 1 : 2;
+            const candidates = [0, 1, 2].filter(i => i !== safeLane);
+            for (let k = 0; k < fireCount; k++) {
+              const lane = candidates[k];
+              const side = Math.random() < 0.5;
+              spawnBlaster(side ? BOX.tx - 45 : BOX.tx + BOX.tw + 45, lanes[lane], side ? 0 : Math.PI, 36, 16, 34);
+            }
+            waveIdx++;
+          }
         }
+        lastTick = rawT;
       };
     } else if (p === 5) {
       // 6. Lantern Spark Cage
@@ -1757,71 +1801,118 @@
         }
       };
     } else if (p === 6) {
-      // 7. Darkness Blink & Teleporting Formations
+      // 7. Darkness Blink & Teleporting Formations (暗転ブラスター猶予増加)
       GAME.darknessAlpha = 0.85;
       BOX.tx = 210; BOX.ty = 220; BOX.tw = 220; BOX.th = 170;
-      attackDuration = 320;
-      attackUpdater = (t) => {
-        if (t % 55 === 10) {
-          GAME.blackCutTimer = 7;
-          AudioEngine.sfx.flashCut();
-          const horiz = Math.random() < 0.5;
-          if (horiz) {
-            spawnBone(BOX.x - 10, BOX.y + 20, 14, 50, 5.4, 0, 'WHITE', 90);
-            spawnBone(BOX.x + BOX.w + 10, BOX.y + BOX.h - 70, 14, 50, -5.4, 0, 'WHITE', 90);
-          } else {
-            spawnBlaster(BOX.x + 30 + Math.random() * 160, BOX.y - 45, Math.PI / 2, 24, 16, 58);
+      attackDuration = 365;
+      let lastTick = -1;
+      attackUpdater = (rawT) => {
+        if (rawT <= lastTick) return;
+        for (let t = lastTick + 1; t <= rawT; t++) {
+          if (t >= 10 && t <= 300 && (t - 10) % 68 === 0) {
+            GAME.blackCutTimer = 6;
+            AudioEngine.sfx.flashCut();
+            const horiz = Math.random() < 0.5;
+            if (horiz) {
+              spawnBone(BOX.tx - 10, BOX.ty + 20, 14, 50, 5.2, 0, 'WHITE', 95);
+              spawnBone(BOX.tx + BOX.tw + 10, BOX.ty + BOX.th - 70, 14, 50, -5.2, 0, 'WHITE', 95);
+            } else {
+              spawnBlaster(BOX.tx + 35 + Math.random() * 150, BOX.ty - 45, Math.PI / 2, 42, 16, 56);
+            }
           }
         }
+        lastTick = rawT;
       };
     } else if (p === 7) {
-      // 8. Phase 2 Flash-Cut Attacks (5 rapid swaps!)
-      BOX.tx = 220; BOX.ty = 220; BOX.tw = 200; BOX.th = 170;
-      attackDuration = 360;
-      attackUpdater = (t) => {
-        if (t % 68 === 5) {
-          GAME.blackCutTimer = 8;
-          AudioEngine.sfx.flashCut();
-          hazards = [];
-          const step = Math.floor(t / 68);
-          if (step === 0) {
-            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 22, 16, 62);
-            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 22, 16, 62);
-          } else if (step === 1) {
-            triggerSlam('DOWN', 13);
-            spawnWallSpikeWarning('DOWN', 22, 46, 26);
-          } else if (step === 2) {
-            PLAYER.mode = 'RED';
-            spawnBone(BOX.x - 12, BOX.y, 16, BOX.h, 6.2, 0, 'ORANGE', 60);
-            spawnBone(BOX.x + BOX.w + 12, BOX.y, 16, BOX.h, -6.2, 0, 'CYAN', 60);
-          } else if (step === 3) {
-            triggerSlam('UP', 13);
-            spawnWallSpikeWarning('UP', 22, 46, 26);
-          } else {
-            PLAYER.mode = 'RED';
-            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 22, 18, 66);
-            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 22, 18, 66);
+      // 8. 【新規】右→左へ動くリフト＆骨・ブラスター回避ラウンド
+      PLAYER.mode = 'BLUE';
+      PLAYER.gravDir = 'DOWN';
+      BOX.tx = 120; BOX.ty = 215; BOX.tw = 400; BOX.th = 175;
+      attackDuration = 400;
+      spawnBone(120, 383, 400, 7, 0, 0, 'WHITE', 420);
+      // 右から左へ流れ続けるリフト (mode: 'wrap')
+      platforms.push({ x: 140, y: 350, w: 78, h: 7, vx: -2.1, mode: 'wrap' });
+      platforms.push({ x: 266, y: 304, w: 78, h: 7, vx: -2.1, mode: 'wrap' });
+      platforms.push({ x: 392, y: 350, w: 78, h: 7, vx: -2.1, mode: 'wrap' });
+      platforms.push({ x: 518, y: 304, w: 78, h: 7, vx: -2.1, mode: 'wrap' });
+      attackSpawnPos = { x: 430, y: 340 };
+      let lastTick = -1;
+      attackUpdater = (rawT) => {
+        if (rawT <= lastTick) return;
+        for (let t = lastTick + 1; t <= rawT; t++) {
+          // 右から流れてくる飛び越え骨／天井骨
+          if (t >= 45 && t <= 345 && (t - 45) % 58 === 0) {
+            const idx = Math.floor((t - 45) / 58);
+            if (idx % 2 === 0) {
+              spawnBone(BOX.tx + BOX.tw + 10, 314, 14, 42, -3.7, 0, 'WHITE', 135);
+            } else {
+              spawnBone(BOX.tx + BOX.tw + 10, BOX.ty, 14, 68, -3.7, 0, 'WHITE', 135);
+            }
+          }
+          // 下段・上段を狙う横ブラスター（リフトを乗り換えて回避）
+          if (t === 85 || t === 170 || t === 255 || t === 330) {
+            const low = ((t === 85 || t === 255));
+            const laneY = low ? 342 : 294;
+            const fromRight = Math.random() < 0.5;
+            spawnBlaster(fromRight ? BOX.tx + BOX.tw + 45 : BOX.tx - 45, laneY, fromRight ? Math.PI : 0, 38, 16, 36);
           }
         }
+        lastTick = rawT;
       };
     } else if (p === 8) {
-      // 9. Double Spiral Lantern Blasters
+      // 9. Phase 2 Flash-Cut Attacks (暗転ブラスター猶予増加)
+      BOX.tx = 220; BOX.ty = 220; BOX.tw = 200; BOX.th = 170;
+      attackDuration = 445;
+      let lastTick = -1;
+      attackUpdater = (rawT) => {
+        if (rawT <= lastTick) return;
+        for (let t = lastTick + 1; t <= rawT; t++) {
+          if (t === 5 || t === 90 || t === 175 || t === 260 || t === 345) {
+            GAME.blackCutTimer = 6;
+            AudioEngine.sfx.flashCut();
+            hazards = [];
+            warnings = [];
+            const cutStep = Math.round((t - 5) / 85);
+            if (cutStep === 0) {
+              spawnBlaster(BOX.tx - 45, BOX.ty + BOX.th / 2, 0, 42, 16, 62);
+              spawnBlaster(BOX.tx + BOX.tw / 2, BOX.ty - 45, Math.PI / 2, 42, 16, 62);
+            } else if (cutStep === 1) {
+              triggerSlam('DOWN', 13);
+              spawnWallSpikeWarning('DOWN', 26, 46, 26);
+            } else if (cutStep === 2) {
+              PLAYER.mode = 'RED';
+              spawnBone(BOX.tx - 12, BOX.ty, 16, BOX.th, 5.8, 0, 'ORANGE', 70);
+              spawnBone(BOX.tx + BOX.tw + 12, BOX.ty, 16, BOX.th, -5.8, 0, 'CYAN', 70);
+            } else if (cutStep === 3) {
+              triggerSlam('UP', 13);
+              spawnWallSpikeWarning('UP', 26, 46, 26);
+            } else {
+              PLAYER.mode = 'RED';
+              spawnBlaster(BOX.tx - 40, BOX.ty - 40, Math.PI / 4, 42, 18, 66);
+              spawnBlaster(BOX.tx + BOX.tw + 40, BOX.ty - 40, 3 * Math.PI / 4, 42, 18, 66);
+            }
+          }
+        }
+        lastTick = rawT;
+      };
+    } else if (p === 9) {
+      // 10. Double Spiral Lantern Blasters
       BOX.tx = 220; BOX.ty = 215; BOX.tw = 200; BOX.th = 175;
       attackDuration = 340;
       attackUpdater = (t) => {
         if (t % 42 === 10) {
           const cross = ((t - 10) / 42) % 2 === 0;
           if (cross) {
-            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 24, 16, 64);
-            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 24, 16, 64);
+            spawnBlaster(BOX.x + BOX.w / 2, BOX.y - 45, Math.PI / 2, 28, 16, 64);
+            spawnBlaster(BOX.x - 45, BOX.y + BOX.h / 2, 0, 28, 16, 64);
           } else {
-            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 24, 16, 64);
-            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 24, 16, 64);
+            spawnBlaster(BOX.x - 40, BOX.y - 40, Math.PI / 4, 28, 16, 64);
+            spawnBlaster(BOX.x + BOX.w + 40, BOX.y - 40, 3 * Math.PI / 4, 28, 16, 64);
           }
         }
       };
-    } else if (p === 9) {
-      // 10. White Night Inversion (白夜の反転)
+    } else if (p === 10) {
+      // 11. White Night Inversion (白夜の反転)
       GAME.whiteNight = true;
       GAME.darknessAlpha = 0;
       BOX.tx = 200; BOX.ty = 220; BOX.tw = 240; BOX.th = 170;
@@ -1836,8 +1927,48 @@
           spawnWallSpikeWarning(d, 22, 42, 24);
         }
       };
-    } else if (p === 10) {
-      // 11. Shrinking Lantern Weave
+    } else if (p === 11) {
+      // 12. 【新規】左→右へ動くリフト＆骨・ブラスター回避ラウンド
+      PLAYER.mode = 'BLUE';
+      PLAYER.gravDir = 'DOWN';
+      BOX.tx = 120; BOX.ty = 215; BOX.tw = 400; BOX.th = 175;
+      attackDuration = 420;
+      spawnBone(120, 383, 400, 7, 0, 0, 'WHITE', 440);
+      // 左から右へ流れ続ける3段階ステップリフト (mode: 'wrap')
+      platforms.push({ x: 145, y: 352, w: 78, h: 7, vx: 2.25, mode: 'wrap' });
+      platforms.push({ x: 271, y: 308, w: 78, h: 7, vx: 2.25, mode: 'wrap' });
+      platforms.push({ x: 397, y: 268, w: 78, h: 7, vx: 2.25, mode: 'wrap' });
+      platforms.push({ x: 523, y: 308, w: 78, h: 7, vx: 2.25, mode: 'wrap' });
+      attackSpawnPos = { x: 184, y: 342 };
+      let lastTick = -1;
+      attackUpdater = (rawT) => {
+        if (rawT <= lastTick) return;
+        for (let t = lastTick + 1; t <= rawT; t++) {
+          // 左右から来る骨（オレンジ骨＋白の飛び越え骨）
+          if (t >= 42 && t <= 360 && (t - 42) % 56 === 0) {
+            const idx = Math.floor((t - 42) / 56);
+            if (idx % 2 === 0) {
+              spawnBone(BOX.tx - 14, BOX.ty, 14, BOX.th - 10, 4.4, 0, 'ORANGE', 120);
+            } else {
+              spawnBone(BOX.tx + BOX.tw + 10, 290, 14, 48, -4.0, 0, 'WHITE', 130);
+            }
+          }
+          // 縦ブラスターと横ブラスターを交互に発射
+          if (t === 75 || t === 145 || t === 215 || t === 285 || t === 350) {
+            const wave = Math.round((t - 75) / 70);
+            if (wave % 2 === 0) {
+              const tx = Math.max(BOX.tx + 36, Math.min(BOX.tx + BOX.tw - 36, PLAYER.x + 28));
+              spawnBlaster(tx, BOX.ty - 45, Math.PI / 2, 38, 16, 46);
+            } else {
+              const laneY = wave === 1 ? 344 : 298;
+              spawnBlaster(BOX.tx - 45, laneY, 0, 38, 16, 36);
+            }
+          }
+        }
+        lastTick = rawT;
+      };
+    } else if (p === 12) {
+      // 13. Shrinking Lantern Weave
       GAME.darknessAlpha = 0.92;
       BOX.tx = 180; BOX.ty = 225; BOX.tw = 280; BOX.th = 165;
       attackDuration = 340;
@@ -1849,12 +1980,12 @@
         }
       };
     } else {
-      // 12. FINAL SPECIAL ATTACK (蒼き燐光の終焉)
+      // FINAL SPECIAL ATTACK (蒼き燐光の終焉 - 1回のみ発動)
       // Stage 1: 右側へ落下 → 進行 → 右枠へ衝突 → ジャンプで骨回避
-      // Stage 2: 暗転攻撃を連続で繰り返し
+      // Stage 2: 暗転攻撃を連続で繰り返し（ブラスター猶予増加）
       // Stage 3: 高密度回転極太ブラスター + 上/右から青・オレンジ骨をランダム射出
       BOX.tx = 80; BOX.ty = 235; BOX.tw = 180; BOX.th = 155;
-      attackDuration = 860;
+      attackDuration = 980;
       let lastTick = -1;
       let rotStep = 0;
       attackUpdater = (rawT) => {
@@ -1862,15 +1993,12 @@
         for (let t = lastTick + 1; t <= rawT; t++) {
           // --- Stage 1 (t: 0..265): 右に落ちて進み、枠にぶつかってジャンプで避ける ---
           if (t === 10) {
-            // 右側へ重力叩きつけ（右向き青ハートで右へ落下開始）
             triggerSlam('RIGHT', 11);
           }
           if (t >= 16 && t <= 84) {
-            // 落下しながら枠が右へ伸びて進んでいく
             BOX.tw = 180 + Math.round(((t - 16) / 68) * 300);
           }
           if (t === 34 || t === 56 || t === 74) {
-            // 右へ進む途中の上下ゲート骨（上下に位置を合わせつつ右へ抜ける）
             const topH = t === 56 ? 24 : 58;
             const gap = 54;
             const spawnX = BOX.x + BOX.w - 8;
@@ -1878,12 +2006,10 @@
             spawnBone(spawnX, BOX.y + topH + gap, 12, BOX.h - topH - gap, -3.4, 0, 'WHITE', 110);
           }
           if (t === 86) {
-            // 右の枠へ叩きつけ衝突＆壁トゲ警告（左キーでジャンプ回避！）
             triggerSlam('RIGHT', 14);
             spawnWallSpikeWarning('RIGHT', 24, 46, 26);
           }
           if (t === 128 || t === 160 || t === 192 || t === 224) {
-            // 右枠に沿って流れてくる骨を連続ジャンプ（←）で飛び越えて避ける
             const fromTop = ((t - 128) / 32) % 2 === 0;
             const boneW = 46;
             const boneH = 14;
@@ -1895,41 +2021,41 @@
             spawnWallSpikeWarning('RIGHT', 22, 46, 22);
           }
 
-          // --- Stage 2 (t: 272..540): 暗転攻撃を5回連続で繰り返す ---
-          if (t === 272 || t === 326 || t === 380 || t === 434 || t === 488) {
-            GAME.blackCutTimer = 8;
+          // --- Stage 2 (t: 272..656): 暗転攻撃を5回連続で繰り返す（ブラスター猶予増加） ---
+          if (t === 272 || t === 350 || t === 428 || t === 506 || t === 584) {
+            GAME.blackCutTimer = 6;
             AudioEngine.sfx.flashCut();
             hazards = [];
             warnings = [];
             BOX.tx = 215; BOX.ty = 215; BOX.tw = 210; BOX.th = 175;
-            const cutIdx = Math.round((t - 272) / 54);
+            const cutIdx = Math.round((t - 272) / 78);
             if (cutIdx === 0) {
               triggerSlam('DOWN', 14);
-              spawnWallSpikeWarning('DOWN', 22, 46, 24);
-              spawnBlaster(BOX.tx - 45, BOX.ty + 42, 0, 26, 16, 58);
+              spawnWallSpikeWarning('DOWN', 26, 46, 24);
+              spawnBlaster(BOX.tx - 45, BOX.ty + 42, 0, 44, 16, 58);
             } else if (cutIdx === 1) {
               PLAYER.mode = 'RED';
-              spawnBlaster(BOX.tx - 40, BOX.ty - 40, Math.PI / 4, 22, 16, 64);
-              spawnBlaster(BOX.tx + BOX.tw + 40, BOX.ty - 40, 3 * Math.PI / 4, 22, 16, 64);
+              spawnBlaster(BOX.tx - 40, BOX.ty - 40, Math.PI / 4, 42, 16, 64);
+              spawnBlaster(BOX.tx + BOX.tw + 40, BOX.ty - 40, 3 * Math.PI / 4, 42, 16, 64);
             } else if (cutIdx === 2) {
               triggerSlam('LEFT', 14);
-              spawnWallSpikeWarning('LEFT', 22, 46, 24);
-              spawnBone(BOX.tx, BOX.ty - 14, BOX.tw, 14, 0, 5.2, Math.random() < 0.5 ? 'CYAN' : 'ORANGE', 60);
+              spawnWallSpikeWarning('LEFT', 26, 46, 24);
+              spawnBone(BOX.tx, BOX.ty - 14, BOX.tw, 14, 0, 5.2, Math.random() < 0.5 ? 'CYAN' : 'ORANGE', 70);
             } else if (cutIdx === 3) {
               PLAYER.mode = 'RED';
-              spawnBlaster(BOX.tx + BOX.tw / 2, BOX.ty - 45, Math.PI / 2, 22, 16, 64);
-              spawnBlaster(BOX.tx - 45, BOX.ty + BOX.th / 2, 0, 22, 16, 64);
-              spawnBone(BOX.tx + BOX.tw + 14, BOX.ty, 14, BOX.th, -5.8, 0, 'ORANGE', 60);
+              spawnBlaster(BOX.tx + BOX.tw / 2, BOX.ty - 45, Math.PI / 2, 42, 16, 64);
+              spawnBlaster(BOX.tx - 45, BOX.ty + BOX.th / 2, 0, 42, 16, 64);
+              spawnBone(BOX.tx + BOX.tw + 14, BOX.ty, 14, BOX.th, -5.8, 0, 'ORANGE', 70);
             } else {
               triggerSlam('UP', 14);
-              spawnWallSpikeWarning('UP', 22, 46, 24);
-              spawnBlaster(BOX.tx + BOX.tw + 45, BOX.ty + BOX.th - 42, Math.PI, 26, 16, 58);
+              spawnWallSpikeWarning('UP', 26, 46, 24);
+              spawnBlaster(BOX.tx + BOX.tw + 45, BOX.ty + BOX.th - 42, Math.PI, 44, 16, 58);
             }
           }
 
-          // --- Stage 3 (t: 545..845): 高密度回転極太ブラスター ＋ 上/右から青・オレンジ骨ランダム ---
-          if (t === 545) {
-            GAME.blackCutTimer = 8;
+          // --- Stage 3 (t: 662..962): 高密度回転極太ブラスター ＋ 上/右から青・オレンジ骨ランダム ---
+          if (t === 662) {
+            GAME.blackCutTimer = 6;
             AudioEngine.sfx.flashCut();
             hazards = [];
             warnings = [];
@@ -1938,17 +2064,17 @@
             GAME.whiteNight = true;
           }
           // 高密度回転ブラスター（7フレーム毎に15°ずつ回転、極太beamW=62で端も逃げ場なし）
-          if (t >= 560 && t <= 812 && (t - 560) % 7 === 0) {
+          if (t >= 680 && t <= 932 && (t - 680) % 7 === 0) {
             const ang = rotStep * 0.27;
             rotStep++;
             const cx = BOX.x + BOX.w / 2;
             const cy = BOX.y + BOX.h / 2;
             const bx = cx + Math.cos(ang) * 155;
             const by = cy + Math.sin(ang) * 155;
-            spawnBlaster(bx, by, ang + Math.PI, 22, 14, 62);
+            spawnBlaster(bx, by, ang + Math.PI, 26, 14, 62);
           }
           // 上または右からランダムに青(CYAN)・オレンジ(ORANGE)の骨を射出
-          if (t >= 578 && t <= 806 && (t - 578) % 38 === 0) {
+          if (t >= 696 && t <= 924 && (t - 696) % 38 === 0) {
             const col = Math.random() < 0.5 ? 'CYAN' : 'ORANGE';
             const fromTop = Math.random() < 0.5;
             if (fromTop) {
@@ -1957,7 +2083,7 @@
               spawnBone(BOX.x + BOX.w + 14, BOX.y, 14, BOX.h, -4.4, 0, col, 95);
             }
           }
-          if (t === 835) {
+          if (t === 955) {
             GAME.whiteNight = false;
           }
         }
@@ -2367,21 +2493,33 @@
   }
 
   function getSansLine(turn) {
+    if (!BOSS.gFinalUsed && BOSS.gAttacksLeft <= 1) {
+      return '……はぁ、はぁ……\nこれが 最後の切り札だ！\nこれで 終わりだッ！！';
+    }
     const lines = [
       '……まだ 立ってるのか。\nしぶとい 光だな。',
       '暗闇の中で 自分の\n罪の形が 見えたか？',
       '青は止まれ、橙は動け。\n……覚えてるよな？',
       '重力に 逆らえるか？',
-      '足元に 気をつけな。',
+      '3段の足場だ。\n落ちないように 気をつけな。',
       '光が 強すぎるほど\n影は 濃くなるんだぜ。',
       '……本気で行くぜ。\n瞬きするなよ。',
+      '流れていく 足場だ。\n置いてかれるなよ。',
       'ほら、画面が\nチカチカするだろ？',
       '蒼い燐光が\nおまえを 焼き切る。',
       '……白夜だ。\nおまえの望んだ 虚無だぜ。',
-      '……はぁ、はぁ……\n次が 最後の切り札だ！',
-      'これで 終わりだッ！！'
+      '今度は 逆向きの足場だ。\n振り落とされるなよ。',
+      '……はぁ、はぁ……\nそろそろ 決着をつけようぜ。'
     ];
-    return lines[Math.min(lines.length - 1, Math.max(0, turn - 1))];
+    if (BOSS.gNextPhase > 12) {
+      const randLines = [
+        '……まだ 終わらねえぞ。\nもう一巡 付き合えよ。',
+        '何度でも 相手してやるぜ。\nおまえが 折れるまでな。',
+        '……はぁ、はぁ……\nまだ 攻撃が足りないみたいだな。'
+      ];
+      return randLines[turn % randLines.length];
+    }
+    return lines[Math.min(lines.length - 1, Math.max(0, BOSS.gNextPhase - 1))];
   }
 
   function updateBossSpeech(step) {
@@ -2428,10 +2566,15 @@
   }
 
   function updateEnemyTurn(step) {
-    // Keep player inside box on first frame
+    // Keep player inside box on first frame (or spawn directly on starting lift)
     if (attackTimer === 0) {
-      PLAYER.x = BOX.tx + BOX.tw / 2;
-      PLAYER.y = BOX.ty + BOX.th / 2;
+      if (attackSpawnPos) {
+        PLAYER.x = attackSpawnPos.x;
+        PLAYER.y = attackSpawnPos.y;
+      } else {
+        PLAYER.x = BOX.tx + BOX.tw / 2;
+        PLAYER.y = BOX.ty + BOX.th / 2;
+      }
       PLAYER.vx = 0;
       PLAYER.vy = 0;
     }
@@ -2520,16 +2663,24 @@
       if (PLAYER.gravDir === 'DOWN') { PLAYER.vy = 0; PLAYER.onGround = true; }
     }
 
-    // Moving Green Platforms
+    // Moving Green Platforms (supports bounce and directional wrap/conveyor + anti-tunneling swept landing)
     platforms.forEach(pl => {
       pl.x += pl.vx * step;
-      if (pl.x < BOX.x + 8 || pl.x + pl.w > BOX.x + BOX.w - 8) pl.vx *= -1;
+      if (pl.mode === 'wrap') {
+        if (pl.vx < 0 && pl.x + pl.w < BOX.tx - 10) pl.x = BOX.tx + BOX.tw + 10;
+        if (pl.vx > 0 && pl.x > BOX.tx + BOX.tw + 10) pl.x = BOX.tx - pl.w - 10;
+      } else {
+        if (pl.x < BOX.tx + 8) { pl.x = BOX.tx + 8; pl.vx = Math.abs(pl.vx); }
+        if (pl.x + pl.w > BOX.tx + BOX.tw - 8) { pl.x = BOX.tx + BOX.tw - 8 - pl.w; pl.vx = -Math.abs(pl.vx); }
+      }
       if (PLAYER.mode === 'BLUE' && PLAYER.gravDir === 'DOWN' && PLAYER.vy >= 0) {
-        if (PLAYER.x > pl.x - 4 && PLAYER.x < pl.x + pl.w + 4 && PLAYER.y + 8 >= pl.y && PLAYER.y + 8 <= pl.y + 12) {
+        const prevBottom = oldY + 8;
+        const currBottom = PLAYER.y + 8;
+        if (PLAYER.x > pl.x - 5 && PLAYER.x < pl.x + pl.w + 5 && prevBottom <= pl.y + 6 && currBottom >= pl.y) {
           PLAYER.y = pl.y - 8;
           PLAYER.vy = 0;
           PLAYER.onGround = true;
-          PLAYER.x += pl.vx * step;
+          PLAYER.x = Math.max(BOX.x + pad, Math.min(BOX.x + BOX.w - pad, PLAYER.x + pl.vx * step));
         }
       }
     });
